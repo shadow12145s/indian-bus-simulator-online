@@ -175,7 +175,18 @@ func _build_gameplay() -> void:
 	weather.set_follow(bus)
 	_build_bus_particles()
 	if AudioManager != null and AudioManager.has_method("play_music"):
-		AudioManager.play_music("night_drive" if _time_id == "night" else ("monsoon_mood" if _weather_id in ["rain", "heavy_rain"] else "highway_sunrise"))
+		var track := "highway_sunrise"
+		if _time_id == "night":
+			track = "night_drive"
+		elif _weather_id in ["rain", "heavy_rain"]:
+			track = "monsoon_mood"
+		elif _route_id in ["river_ghat_shuttle", "hilltop_express"]:
+			track = "ghat_serenity"
+		elif _route_id in ["village_link", "school_trip"]:
+			track = "village_morning"
+		elif _route_id in ["city_express", "grand_bharat_tour"]:
+			track = "city_express_theme"
+		AudioManager.play_music(track)
 	# Signals
 	if not bus.collision_occurred.is_connected(_on_bus_collision):
 		bus.collision_occurred.connect(_on_bus_collision)

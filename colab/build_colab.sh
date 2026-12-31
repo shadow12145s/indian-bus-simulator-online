@@ -279,14 +279,17 @@ main() {
   setup_android
   write_editor_settings
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "export" ]; then
+    notify "IBS v2" "Phase: baking HD assets on T4 GPU"
     bake_assets
   fi
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "test" ]; then
+    notify "IBS v2" "Phase: Godot import + precheck + tests"
     run_import
     run_precheck
     run_tests
   fi
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "export" ]; then
+    notify "IBS v2" "Phase: exporting signed Android APK"
     run_import
     run_export
     publish_artifact

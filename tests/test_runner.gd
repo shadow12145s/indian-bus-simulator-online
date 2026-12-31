@@ -436,7 +436,7 @@ func _test_offline_session() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(gw.world != null and gw.world.built, "world builder completes")
-	_check(gw.world.stop_anchors.size() == 5, "all 5 bus stops have passenger anchors")
+	_check(gw.world.stop_anchors.size() == WorldData.STOPS.size(), "all %d bus stops have passenger anchors" % WorldData.STOPS.size())
 	_check(gw.bus != null and gw.bus.is_inside_tree(), "player bus spawned")
 	_check(gw.weather != null and gw.weather.weather_id == "rain" and gw.weather.time_id == "night", "weather + time applied from config")
 	_check(gw.bus.wipers_on, "wipers auto-start in rain")
@@ -688,6 +688,12 @@ func _test_online_multiplayer() -> void:
 	var left: bool = await _wait_in_room(false, 3000)
 	_check(left, "leaving the room clears local room state")
 	await get_tree().create_timer(0.3).timeout
+	NetworkManager.request_rooms()
+	var gone_t0 := Time.get_ticks_msec()
+	while _room_listed(str(info.get("code", ""))) and Time.get_ticks_msec() - gone_t0 < 3000:
+		await get_tree().process_frame
+		if (Time.get_ticks_msec() - gone_t0) % 500 < 20:
+			NetworkManager.request_rooms()
 	_check(not _room_listed(str(info.get("code", ""))), "room disappears from browser list after the host leaves")
 	NetworkManager.create_room("Private Test", false, "village_link", "fog", "morning")
 	var joined_private: bool = await _wait_in_room(true, 5000)

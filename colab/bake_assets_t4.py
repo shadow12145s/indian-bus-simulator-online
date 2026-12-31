@@ -37,7 +37,7 @@ MUS_DIR = OUT / "music"
 TEX_SIZE = int(os.environ.get("IBS_TEX_SIZE", "2048"))
 SKY_W = int(os.environ.get("IBS_SKY_W", "4096"))
 SKY_H = SKY_W // 2
-SAMPLE_RATE = 44100
+SAMPLE_RATE = 48000
 
 
 def log(msg: str) -> None:
@@ -277,11 +277,13 @@ def bake_pbr_set(name: str, c_low, c_high, base_freq: int, rough_lo: float, roug
     ]:
         p = TEX_DIR / f"{name}_{suffix}.png"
         write_png(p, arr)
-        write_tex_import(p, is_normal=is_n, lossless=False)
+        is_hero_lossless = (suffix == "normal" and name in ["asphalt_highway", "asphalt_city", "sandstone_carved", "concrete_weathered"])
+        write_tex_import(p, is_normal=is_n, lossless=is_hero_lossless)
 
 
 def bake_all_textures() -> None:
     TEX_DIR.mkdir(parents=True, exist_ok=True)
+    # Also upgrade the 4 most visible world PBR sets with lossless hero albedo/normal quality
     log(f"Baking {TEX_SIZE}x{TEX_SIZE} PBR textures on {'CUDA T4 GPU' if USE_TORCH else 'CPU'} ...")
     specs = [
         ("asphalt_highway", (0.11, 0.12, 0.14), (0.28, 0.30, 0.33), 8, 0.56, 0.90, 4.2, 1.0, "asphalt"),
@@ -480,12 +482,12 @@ def bake_vehicle_audio() -> None:
           + 0.12 * np.sin(w * 540.0 + 0.9) + 0.05 * np.sin(w * 1080.0) * (0.5 + 0.5 * np.sin(w * 6.0)))
     save_wav_stereo(AUD_DIR / "engine_electric_hd.wav", ev * 0.52, ev * 0.50, loop=True)
 
-    # Road / wind / rain loops (14s each stereo!)
+    # Road / wind / rain HD loops (32-40s each stereo 48 kHz!)
     for fname, dur, lp_a, gain, sub_hz in [
-        ("road_asphalt_hd.wav", 12, 0.10, 0.26, 54.0),
-        ("wind_highway_hd.wav", 12, 0.04, 0.22, 0.0),
-        ("rain_light_hd.wav", 14, 0.38, 0.24, 0.0),
-        ("rain_monsoon_hd.wav", 16, 0.55, 0.38, 76.0),
+        ("road_asphalt_hd.wav", 32, 0.10, 0.26, 54.0),
+        ("wind_highway_hd.wav", 32, 0.04, 0.22, 0.0),
+        ("rain_light_hd.wav", 36, 0.38, 0.24, 0.0),
+        ("rain_monsoon_hd.wav", 40, 0.55, 0.38, 76.0),
     ]:
         ln = SAMPLE_RATE * dur
         lt = np.arange(ln, dtype=np.float32) / SAMPLE_RATE
@@ -540,9 +542,9 @@ def bake_vehicle_audio() -> None:
 
 
 def bake_ambiences() -> None:
-    log("Baking 6 stereo 44.1 kHz location & weather ambiences (36s each) ...")
+    log("Baking 6 stereo 48 kHz location & weather ambiences (90s each) ...")
     rng = np.random.default_rng(7711)
-    dur = 36
+    dur = 90
     n = SAMPLE_RATE * dur
     t = np.arange(n, dtype=np.float32) / SAMPLE_RATE
 
@@ -666,12 +668,18 @@ def bake_music_tracks() -> None:
 
         save_wav_stereo(MUS_DIR / f"{name}.wav", left, right, loop=True)
 
-    # Raaga Bhupali-inspired sunrise track
-    synth_track("highway_sunrise", 146.83, [1.0, 9/8, 5/4, 3/2, 5/3, 2.0], 86.0, 80, 0.72, 0.26, 101)
+    # Raaga Bhupali-inspired sunrise track (3 min stereo 48 kHz)
+    synth_track("highway_sunrise", 146.83, [1.0, 9/8, 5/4, 3/2, 5/3, 2.0], 86.0, 180, 0.72, 0.26, 101)
     # Raaga Megh/Malhar-inspired monsoon mood
-    synth_track("monsoon_mood", 130.81, [1.0, 9/8, 4/3, 3/2, 15/8, 2.0], 72.0, 80, 0.80, 0.24, 202)
+    synth_track("monsoon_mood", 130.81, [1.0, 9/8, 4/3, 3/2, 15/8, 2.0], 72.0, 180, 0.80, 0.24, 202)
     # Calm night highway raga-ambient
-    synth_track("night_drive", 110.0, [1.0, 6/5, 4/3, 3/2, 9/5, 2.0], 66.0, 80, 0.86, 0.22, 303)
+    synth_track("night_drive", 110.0, [1.0, 6/5, 4/3, 3/2, 9/5, 2.0], 66.0, 180, 0.86, 0.22, 303)
+    # Village morning pastoral theme
+    synth_track("village_morning", 164.81, [1.0, 9/8, 5/4, 3/2, 5/3, 2.0], 78.0, 180, 0.68, 0.28, 404)
+    # Lively city express groove
+    synth_track("city_express_theme", 196.00, [1.0, 9/8, 4/3, 3/2, 15/8, 2.0], 104.0, 180, 0.62, 0.24, 505)
+    # River ghat & hilltop sunset serenity
+    synth_track("ghat_serenity", 123.47, [1.0, 9/8, 5/4, 3/2, 5/3, 2.0], 62.0, 180, 0.84, 0.26, 606)
     log(f"Done music: {len(list(MUS_DIR.glob('*.wav')))} WAVs")
 
 
