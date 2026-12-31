@@ -13,9 +13,42 @@ TEMPLATES_URL="https://github.com/godotengine/godot-builds/releases/download/${G
 ACTION="${IBS_ACTION:-full}"          # full | test | export | setup
 PUBLISH="${IBS_PUBLISH:-1}"
 APK_NAME="IndianBusSimulatorOnline.apk"
+NTFY_TOPIC="${IBS_NTFY_TOPIC:-ibs-colab-7f3a9c2e}"
+NTFY_URL="https://ntfy.sh/${NTFY_TOPIC}"
 
 section() { printf '\n\033[1;36m==== %s ====\033[0m\n' "$*"; }
-fail() { printf '\n\033[1;31mPIPELINE ERROR: %s\033[0m\n' "$*" >&2; exit 1; }
+fail() { printf '\n\033[1;31mPIPELINE ERROR: %s\033[0m\n' "$*" >&2; publish_log "PIPELINE FAILED: $*"; exit 1; }
+
+notify() {
+  # Tiny status relay so the coding agent can read build results without screen scraping.
+  curl -fsS --max-time 25 -X POST -H "Title: $1" -d "$2" "$NTFY_URL" >/dev/null 2>&1 || true
+}
+
+on_error() {
+  local rc=$? line=$1
+  echo "PIPELINE ERROR at line $line (exit $rc)"
+  publish_log "PIPELINE ERROR line=$line rc=$rc" || true
+  exit "$rc"
+}
+
+publish_log() {
+  local note="${1:-build log}"
+  local log_file="${IBS_BUILD_LOG:-/content/ibs-build.log}"
+  notify "IBS ${GODOT_VERSION}" "$note"
+  [ -f "$log_file" ] || return 0
+  python3 - "$log_file" "$NTFY_URL" <<'PY' || true
+import sys, urllib.request
+path, url = sys.argv[1], sys.argv[2]
+data = open(path, 'rb').read().decode('utf-8', 'replace')
+chunks = [data[i:i+3000] for i in range(0, len(data), 3000)][-14:]
+for i, chunk in enumerate(chunks):
+    req = urllib.request.Request(url, data=chunk.encode(), headers={'Title': f'IBS log {i+1}/{len(chunks)}'}, method='POST')
+    try:
+        urllib.request.urlopen(req, timeout=20).read()
+    except Exception as e:
+        print('notify log failed:', e)
+PY
+}
 
 mkdir -p "$CACHE_DIR"
 
@@ -200,9 +233,12 @@ publish_artifact() {
   fi
   echo "IBS_ARTIFACT_URL=$url"
   echo "IBS_APK_SHA256=$(sha256sum "$f" | cut -d' ' -f1)"
+  notify "IBS ARTIFACT READY" "URL=$url"$'\n'"SHA256=$(sha256sum "$f" | cut -d' ' -f1)"$'\n'"SIZE=$(du -h "$f" | cut -f1)"
 }
 
 main() {
+  trap 'on_error $LINENO' ERR
+  section "Pipeline start $(date -u +%FT%TZ)"
   setup_godot
   if [ "$ACTION" = "setup" ]; then return 0; fi
   setup_templates
@@ -218,6 +254,8 @@ main() {
     publish_artifact
   fi
   section "DONE (${ACTION})"
+  notify "IBS PIPELINE DONE" "action=${ACTION} status=success"
+  publish_log "action=${ACTION} status=success"
 }
 
 main "$@"
