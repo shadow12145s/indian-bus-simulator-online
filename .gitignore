@@ -8,3 +8,8 @@ build/
 *.apk
 *.aab
 *.idsig
+
+# Colab-baked HD assets (generated fresh on Colab T4 GPU)
+assets/baked/
+__pycache__/
+*.pyc

@@ -8,6 +8,11 @@ const UI_VOICES := 6
 var streams: Dictionary = {}
 var _ui_players: Array[AudioStreamPlayer] = []
 var _ui_index := 0
+var _music_player: AudioStreamPlayer
+var _ambience_player: AudioStreamPlayer
+var _thunder_player: AudioStreamPlayer
+var _current_music := ""
+var _current_ambience := ""
 var _built := false
 
 func _ready() -> void:
@@ -18,7 +23,7 @@ func _ready() -> void:
 	apply_volumes()
 
 func _ensure_buses() -> void:
-	for bus_name in ["Engine", "SFX"]:
+	for bus_name in ["Engine", "SFX", "Music", "Ambience"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			var idx := AudioServer.bus_count - 1
@@ -30,25 +35,94 @@ func _ensure_buses() -> void:
 		p.max_polyphony = 2
 		add_child(p)
 		_ui_players.append(p)
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "MusicPlayer"
+	_music_player.bus = "Music"
+	_music_player.volume_db = -10.0
+	add_child(_music_player)
+	_ambience_player = AudioStreamPlayer.new()
+	_ambience_player.name = "AmbiencePlayer"
+	_ambience_player.bus = "Ambience"
+	_ambience_player.volume_db = -12.0
+	add_child(_ambience_player)
+	_thunder_player = AudioStreamPlayer.new()
+	_thunder_player.name = "ThunderPlayer"
+	_thunder_player.bus = "SFX"
+	_thunder_player.volume_db = -4.0
+	add_child(_thunder_player)
 
 func _on_setting_changed(key: String) -> void:
-	if key in ["master_volume", "engine_volume", "sfx_volume", ""]:
+	if key in ["master_volume", "engine_volume", "sfx_volume", "music_volume", "ambience_volume", ""]:
 		apply_volumes()
 
 func apply_volumes() -> void:
 	var master: float = clampf(float(Settings.get_value("master_volume")), 0.0, 1.0)
 	var engine: float = clampf(float(Settings.get_value("engine_volume")), 0.0, 1.0)
 	var sfx: float = clampf(float(Settings.get_value("sfx_volume")), 0.0, 1.0)
+	var music: float = clampf(float(Settings.get_value("music_volume")), 0.0, 1.0)
+	var amb: float = clampf(float(Settings.get_value("ambience_volume")), 0.0, 1.0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master, 0.0001)))
 	AudioServer.set_bus_mute(0, master <= 0.001)
-	var ei := AudioServer.get_bus_index("Engine")
-	if ei >= 0:
-		AudioServer.set_bus_volume_db(ei, linear_to_db(maxf(engine, 0.0001)))
-		AudioServer.set_bus_mute(ei, engine <= 0.001)
-	var si := AudioServer.get_bus_index("SFX")
-	if si >= 0:
-		AudioServer.set_bus_volume_db(si, linear_to_db(maxf(sfx, 0.0001)))
-		AudioServer.set_bus_mute(si, sfx <= 0.001)
+	for pair in [["Engine", engine], ["SFX", sfx], ["Music", music], ["Ambience", amb]]:
+		var bi := AudioServer.get_bus_index(str(pair[0]))
+		var val: float = float(pair[1])
+		if bi >= 0:
+			AudioServer.set_bus_volume_db(bi, linear_to_db(maxf(val, 0.0001)))
+			AudioServer.set_bus_mute(bi, val <= 0.001)
+
+func play_music(track_name: String) -> void:
+	if track_name == _current_music and _music_player != null and _music_player.playing:
+		return
+	var st: AudioStream = AssetBank.load_music(track_name + ".wav")
+	if st == null:
+		return
+	if st is AudioStreamWAV:
+		(st as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+		(st as AudioStreamWAV).loop_begin = 0
+		(st as AudioStreamWAV).loop_end = int((st as AudioStreamWAV).get_length() * (st as AudioStreamWAV).mix_rate)
+	_current_music = track_name
+	_music_player.stream = st
+	_music_player.play()
+
+func stop_music() -> void:
+	_current_music = ""
+	if _music_player != null:
+		_music_player.stop()
+
+func set_ambience(amb_name: String, vol_db: float = -12.0) -> void:
+	if _ambience_player == null:
+		return
+	if amb_name == "":
+		_current_ambience = ""
+		_ambience_player.stop()
+		return
+	if amb_name == _current_ambience and _ambience_player.playing:
+		_ambience_player.volume_db = vol_db
+		return
+	var st: AudioStream = AssetBank.load_audio("ambience_" + amb_name + ".wav")
+	if st == null:
+		return
+	if st is AudioStreamWAV:
+		(st as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+		(st as AudioStreamWAV).loop_begin = 0
+		(st as AudioStreamWAV).loop_end = int((st as AudioStreamWAV).get_length() * (st as AudioStreamWAV).mix_rate)
+	_current_ambience = amb_name
+	_ambience_player.stream = st
+	_ambience_player.volume_db = vol_db
+	_ambience_player.play()
+
+func play_thunder() -> void:
+	if _thunder_player == null:
+		return
+	var st: AudioStream = AssetBank.load_audio("thunder_roll.wav")
+	if st == null:
+		st = streams.get("crash", null)
+	if st == null:
+		return
+	_thunder_player.stream = st
+	_thunder_player.volume_db = -3.0
+	_thunder_player.pitch_scale = randf_range(0.75, 1.05)
+	_thunder_player.play()
 
 func get_stream(stream_name: String) -> AudioStreamWAV:
 	if not _built:
@@ -290,4 +364,28 @@ func build_streams() -> void:
 	streams["rain_heavy"] = _noise_loop(1702, 2.0, 0.38, 0.62, 78.0)
 	streams["wind"] = _noise_loop(3303, 2.0, 0.16, 0.06)
 	streams["road"] = _noise_loop(5104, 2.0, 0.2, 0.12, 52.0)
+	# Upgrade any stream automatically when the Colab-baked 44.1 kHz WAV pack is present.
+	var overrides := {
+		"engine_diesel": "engine_diesel_hd.wav",
+		"engine_electric": "engine_electric_hd.wav",
+		"rain": "rain_light_hd.wav",
+		"rain_heavy": "rain_monsoon_hd.wav",
+		"wind": "wind_highway_hd.wav",
+		"road": "road_asphalt_hd.wav",
+		"air_brake": "air_brake_hd.wav",
+		"door": "door_pneumatic_hd.wav",
+		"horn_dual": "horn_dual_hd.wav",
+		"horn_air": "horn_air_hd.wav",
+		"horn_musical": "horn_musical_hd.wav",
+		"horn_electric": "horn_electric_hd.wav",
+	}
+	for key in overrides:
+		var baked := AssetBank.load_audio(str(overrides[key]))
+		if baked is AudioStreamWAV:
+			var wav := baked as AudioStreamWAV
+			if key in ["engine_diesel", "engine_electric", "rain", "rain_heavy", "wind", "road"]:
+				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				wav.loop_begin = 0
+				wav.loop_end = int(wav.get_length() * wav.mix_rate)
+			streams[key] = wav
 	_built = true

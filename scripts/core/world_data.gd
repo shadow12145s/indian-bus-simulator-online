@@ -43,6 +43,21 @@ const STOPS := {
 		"lane": Vector3(-79.9, 0.0, 143.2), "dir": Vector3(-0.94, 0.0, -0.34),
 		"shelter_offset": Vector3(-2.4, 0.0, 6.8), "flavor": "Sal trees, fresh air and a quiet forest post.",
 	},
+	"ghat": {
+		"name": "River Ghat", "hindi": "नदी घाट स्टैंड", "code": "RGH",
+		"lane": Vector3(153.4, 0.0, 52.0), "dir": Vector3(0.0, 0.0, 1.0),
+		"shelter_offset": Vector3(8.2, 0.0, 0.0), "flavor": "Lantern-lit steps overlooking the flowing river.",
+	},
+	"plaza": {
+		"name": "Transport Plaza", "hindi": "ट्रांसपोर्ट नगर", "code": "TPZ",
+		"lane": Vector3(26.0, 0.0, -153.4), "dir": Vector3(1.0, 0.0, 0.0),
+		"shelter_offset": Vector3(0.0, 0.0, -8.2), "flavor": "Weighbridge, diesel pumps and interstate coaches.",
+	},
+	"hilltop": {
+		"name": "Hilltop Bypass", "hindi": "पहाड़ी मोड़", "code": "HTP",
+		"lane": Vector3(-134.0, 0.0, -108.0), "dir": Vector3(0.55, 0.0, -0.83),
+		"shelter_offset": Vector3(-7.0, 0.0, -3.5), "flavor": "Sweeping mountain views at sunset.",
+	},
 }
 
 const FUEL_STATIONS := [
@@ -270,6 +285,9 @@ static func road_definitions() -> Array:
 	roads.append({"name": "Forest Trail", "points": [Vector3(-111, 0, 129), Vector3(-118, 0, 174), Vector3(-100, 0, 230)], "width": 6.4, "kind": "forest", "closed": false, "lanes": false})
 	roads.append({"name": "West Forest Link", "points": [Vector3(-150, 0, 92), Vector3(-250, 0, 72)], "width": 6.8, "kind": "forest", "closed": false, "lanes": false})
 	roads.append({"name": "Flyover Underpass Road", "points": [Vector3(118, 0, 20), Vector3(245, 0, 20)], "width": 9.0, "kind": "city", "closed": false, "lanes": false})
+	roads.append({"name": "River Ghat Promenade", "points": [Vector3(150, 0, 75), Vector3(188, 0, 128), Vector3(176, 0, 166), Vector3(96, 0, 166)], "width": 7.4, "kind": "rural", "closed": false, "lanes": true})
+	roads.append({"name": "Transport Plaza Loop", "points": [Vector3(-12, 0, -150), Vector3(-12, 0, -188), Vector3(54, 0, -188), Vector3(54, 0, -150)], "width": 8.0, "kind": "city", "closed": false, "lanes": true})
+	roads.append({"name": "Hilltop Scenic Spur", "points": [Vector3(-150, 0, -75), Vector3(-198, 0, -122), Vector3(-198, 0, -168), Vector3(-100, 0, -150)], "width": 7.6, "kind": "highway", "closed": false, "lanes": true})
 	return roads
 
 static func nearest_road_info(pos: Vector3, max_dist: float = 30.0) -> Dictionary:

@@ -1,10 +1,12 @@
 class_name WorldKit
 extends RefCounted
 ## Primitive-building toolkit shared by the procedural world builders.
-## Caches materials so hundreds of props share a small set of PBR materials.
+## Caches materials so hundreds of props share a small set of PBR materials,
+## automatically binding Colab-baked 2K PBR sets when available via AssetBank.
 
 var root: Node3D
 var mat_cache: Dictionary = {}
+var pbr_cache: Dictionary = {}
 
 func _init(p_root: Node3D) -> void:
 	root = p_root
@@ -25,6 +27,22 @@ func mat(color: Color, rough: float = 0.8, metal: float = 0.0, emission: Color =
 	mat_cache[key] = m
 	return m
 
+func pbr_mat(set_name: String, fallback_color: Color, fallback_rough: float = 0.82, uv_scale: float = 0.25, normal_scale: float = 1.0, metal: float = 0.0) -> StandardMaterial3D:
+	var key := "pbr|%s|%s|%.2f|%.2f" % [set_name, fallback_color.to_html(false), uv_scale, normal_scale]
+	if pbr_cache.has(key):
+		return pbr_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = fallback_color
+	m.roughness = fallback_rough
+	m.metallic = metal
+	m.metallic_specular = 0.5
+	var applied := AssetBank.apply_pbr_set(m, set_name, Vector3(uv_scale, uv_scale, uv_scale), normal_scale, true)
+	if applied:
+		# Subtle tint blend so individual buildings/patches keep distinct Indian palette variety.
+		m.albedo_color = fallback_color.lerp(Color.WHITE, 0.52)
+	pbr_cache[key] = m
+	return m
+
 func glow(color: Color, energy: float = 1.5) -> StandardMaterial3D:
 	## Always a fresh material so night-time emission can be animated independently.
 	var m := StandardMaterial3D.new()
@@ -34,6 +52,14 @@ func glow(color: Color, energy: float = 1.5) -> StandardMaterial3D:
 	m.emission = color
 	m.emission_energy_multiplier = energy
 	return m
+
+func apply_lod(mi: GeometryInstance3D, end_dist: float = 0.0, fade_margin: float = 28.0) -> void:
+	if mi == null:
+		return
+	var target: float = end_dist if end_dist > 0.0 else Settings.lod_distance()
+	mi.visibility_range_end = target
+	mi.visibility_range_end_margin = fade_margin
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 func xf(pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> Transform3D:
 	var b := Basis.from_euler(rot_deg * (PI / 180.0)).scaled_local(scl)
@@ -118,6 +144,7 @@ func label3d(parent: Node3D, text: String, pos: Vector3, rot_deg: Vector3, font_
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	l.visibility_range_end = 150.0
 	parent.add_child(l)
 	return l
 

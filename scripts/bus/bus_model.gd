@@ -86,10 +86,16 @@ func _std(color: Color, roughness: float = 0.55, metallic: float = 0.0, emission
 func _make_materials() -> void:
 	var paint := UIFactory.to_color(str(custom.get("paint", spec.get("default_paint", "#D7261E"))))
 	var accent := UIFactory.to_color(str(custom.get("accent", spec.get("default_accent", "#FFFFFF"))))
-	mat_paint = _std(paint, 0.32, 0.25)
+	mat_paint = _std(paint, 0.24, 0.34)
 	mat_paint.clearcoat_enabled = true
-	mat_paint.clearcoat = 0.6
-	mat_paint.clearcoat_roughness = 0.18
+	mat_paint.clearcoat = 0.88
+	mat_paint.clearcoat_roughness = 0.12
+	var paint_n := AssetBank.load_texture("car_paint_normal.png")
+	if paint_n != null:
+		mat_paint.normal_enabled = true
+		mat_paint.normal_texture = paint_n
+		mat_paint.normal_scale = 0.22
+		mat_paint.uv1_scale = Vector3(2.5, 2.5, 2.5)
 	mat_accent = _std(accent, 0.38, 0.15)
 	mat_dark = _std(Color("#15181E"), 0.62, 0.15)
 	mat_glass = _std(Color("#0B1D2E"), 0.08, 0.45)

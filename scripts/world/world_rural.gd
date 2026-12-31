@@ -3,9 +3,9 @@ extends RefCounted
 ## Village chaupal, fields, huts, cattle, forest (sal trees, rest house,
 ## watchtower), river, ghats and the village bridge.
 
-static func build(world: Node3D, kit: WorldKit, _iw: IndianWorld) -> void:
+static func build(world: Node3D, kit: WorldKit, iw: IndianWorld) -> void:
 	var rural := kit.group(world, "Rural")
-	_build_river(rural, kit)
+	_build_river(rural, kit, iw)
 	_build_village(rural, kit)
 	_build_forest(rural, kit)
 
@@ -13,12 +13,34 @@ static func build(world: Node3D, kit: WorldKit, _iw: IndianWorld) -> void:
 # River + bridge
 # ---------------------------------------------------------------------------
 
-static func _build_river(root: Node3D, kit: WorldKit) -> void:
+static func _build_river(root: Node3D, kit: WorldKit, iw: IndianWorld) -> void:
 	var river := kit.group(root, "River")
-	var water_mat := kit.mat(Color("#2C7C9E"), 0.1, 0.35, Color("#0E3A55"), 0.08)
-	var water := kit.box(river, Vector3(820, 0.05, 21.0), Vector3(0, 0.035, 180), water_mat, Vector3.ZERO, "Water")
+	var water_mat: Material
+	var wshader := load("res://shaders/water_planar.gdshader") as Shader
+	if wshader != null:
+		var sm := ShaderMaterial.new()
+		sm.shader = wshader
+		var wnorm := AssetBank.load_texture("water_normal.png")
+		if wnorm != null:
+			sm.set_shader_parameter("normal_tex", wnorm)
+			sm.set_shader_parameter("has_normal_tex", true)
+		water_mat = sm
+		if iw != null:
+			iw.register_water_shader_material(sm)
+	else:
+		water_mat = kit.mat(Color("#2C7C9E"), 0.1, 0.35, Color("#0E3A55"), 0.08)
+	var water := MeshInstance3D.new()
+	water.name = "Water"
+	var wpm := PlaneMesh.new()
+	wpm.size = Vector2(860.0, 21.5)
+	wpm.subdivide_width = 36
+	wpm.subdivide_depth = 6
+	water.mesh = wpm
+	water.material_override = water_mat
+	water.position = Vector3(0, 0.055, 180)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sand_mat := kit.mat(Color("#CDB98C"), 0.96, 0.0)
+	river.add_child(water)
+	var sand_mat := kit.pbr_mat("river_sand", Color("#CDB98C"), 0.96, 0.22, 0.7)
 	for dz in [-11.6, 11.6]:
 		var bank := kit.box(river, Vector3(820, 0.04, 3.0), Vector3(0, 0.02, 180 + dz), sand_mat)
 		bank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -116,6 +138,16 @@ static func _cow(parent: Node3D, kit: WorldKit, pos: Vector3, yaw: float) -> voi
 			kit.box(cow, Vector3(0.15, 0.78, 0.15), Vector3(lx, 0.39, lz), hide)
 	kit.box(cow, Vector3(0.06, 0.7, 0.06), Vector3(0, 0.8, 0.95), hide, Vector3(-18, 0, 0))
 	kit.col_body(cow, Vector3(1.0, 1.6, 2.0), Vector3(0, 0.8, -0.3))
+
+static func _wind_leaf_mat(shader: Shader, color: Color, strength: float, tex: Texture2D) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = shader
+	sm.set_shader_parameter("tint", color)
+	sm.set_shader_parameter("wind_strength", strength)
+	if tex != null:
+		sm.set_shader_parameter("albedo_tex", tex)
+		sm.set_shader_parameter("has_albedo_tex", true)
+	return sm
 
 static func _build_village(root: Node3D, kit: WorldKit) -> void:
 	var village := kit.group(root, "Village")
@@ -261,13 +293,23 @@ static func _build_forest(root: Node3D, kit: WorldKit) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 606060
 	# Dark forest floor
-	var floor_mat := kit.mat(Color("#3F5B35"), 0.97, 0.0)
+	var floor_mat := kit.pbr_mat("forest_floor", Color("#3F5B35"), 0.97, 0.14, 0.85)
 	var floor_box := kit.box(forest, Vector3(175, 0.03, 165), Vector3(-98, 0.004, 195), floor_mat, Vector3.ZERO, "ForestFloor")
 	floor_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var trunk_mat := kit.mat(Color("#5B4029"), 0.95, 0.0)
-	var leaf_dark := kit.mat(Color("#22582C"), 0.93, 0.0)
-	var leaf_mid := kit.mat(Color("#2F7A3A"), 0.93, 0.0)
-	var leaf_light := kit.mat(Color("#4B8F3F"), 0.93, 0.0)
+	var trunk_mat := kit.pbr_mat("tree_bark", Color("#5B4029"), 0.95, 0.45, 1.0)
+	var leaf_shader := load("res://shaders/foliage_wind.gdshader") as Shader
+	var leaf_tex := AssetBank.load_texture("foliage_albedo.png")
+	var leaf_dark: Material
+	var leaf_mid: Material
+	var leaf_light: Material
+	if leaf_shader != null:
+		leaf_dark = _wind_leaf_mat(leaf_shader, Color("#22582C"), 0.08, leaf_tex)
+		leaf_mid = _wind_leaf_mat(leaf_shader, Color("#2F7A3A"), 0.10, leaf_tex)
+		leaf_light = _wind_leaf_mat(leaf_shader, Color("#4B8F3F"), 0.12, leaf_tex)
+	else:
+		leaf_dark = kit.mat(Color("#22582C"), 0.93, 0.0)
+		leaf_mid = kit.mat(Color("#2F7A3A"), 0.93, 0.0)
+		leaf_light = kit.mat(Color("#4B8F3F"), 0.93, 0.0)
 	var trunk_tf: Array = []
 	var dark_tf: Array = []
 	var mid_tf: Array = []

@@ -53,6 +53,7 @@ var _sky_horizon := Color("#BFD9F2")
 var _sky_ground := Color("#3E5B45")
 var _ready_done := false
 var _rain_build_done := false
+var _cycle_timer := 0.0
 
 func setup(p_world: IndianWorld) -> void:
 	world = p_world
@@ -61,6 +62,7 @@ func setup(p_world: IndianWorld) -> void:
 	for m in world.road_mats:
 		_road_base.append([m, m.roughness, m.metallic])
 	_build_rain()
+	_build_splash()
 	_ready_done = true
 	set_weather("sunny", "noon", true)
 
@@ -99,6 +101,33 @@ func _build_rain() -> void:
 	_rain.visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))
 	add_child(_rain)
 	_rain_build_done = true
+
+func _build_splash() -> void:
+	_splash = CPUParticles3D.new()
+	_splash.name = "RainSplashes"
+	_splash.emitting = false
+	_splash.amount = 110
+	_splash.lifetime = 0.35
+	_splash.local_coords = false
+	_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_splash.emission_box_extents = Vector3(18.0, 0.1, 18.0)
+	_splash.direction = Vector3(0.0, 1.0, 0.0)
+	_splash.spread = 35.0
+	_splash.gravity = Vector3(0.0, -9.8, 0.0)
+	_splash.initial_velocity_min = 1.1
+	_splash.initial_velocity_max = 2.4
+	var q := QuadMesh.new()
+	q.size = Vector2(0.18, 0.18)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.86, 0.92, 1.0, 0.45)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.disable_receive_shadows = true
+	q.material = m
+	_splash.mesh = q
+	_splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_splash)
 
 func _make_rain_mat(color: Color) -> StandardMaterial3D:
 	var drop_mat := StandardMaterial3D.new()
@@ -193,6 +222,12 @@ func set_weather(p_weather: String, p_time: String, instant: bool = false) -> vo
 		_rain.initial_velocity_max = 19.0 + rain_fraction * 8.0
 		_rain.scale_amount_min = 0.75 + rain_fraction * 0.45
 		_rain.scale_amount_max = 1.3 + rain_fraction * 0.7
+		if _splash != null:
+			_splash.emitting = rain_fraction > 0.0
+			_splash.visible = _splash.emitting
+			_splash.amount = maxi(30, int(110.0 * amt_frac * float(Settings.get_value("rain_budget"))))
+	if world != null:
+		world.apply_sky_panorama(time_id, weather_id)
 	_lightning_timer = _rng.randf_range(4.0, 11.0)
 	if instant:
 		_wet = _target_wet if _target_wet > 0.0 else 0.0
@@ -232,13 +267,27 @@ func _process(delta: float) -> void:
 		if _lightning_timer <= 0.0:
 			_flash = 1.0
 			_lightning_timer = _rng.randf_range(5.0, 14.0)
+			if AudioManager != null and AudioManager.has_method("play_thunder"):
+				AudioManager.play_thunder()
 	if _flash > 0.001:
 		_flash = maxf(0.0, _flash - delta * 2.8)
-	# Move the rain volume with the camera
-	if follow != null and is_instance_valid(follow) and _rain != null and _rain.visible:
-		var cam_back: Vector3 = follow.global_transform.basis.z
-		var target: Vector3 = follow.global_position - cam_back * 9.0 + Vector3(0.0, 15.0, 0.0)
-		_rain.global_position = _rain.global_position.lerp(target, clampf(delta * 8.0, 0.0, 1.0))
+	# Optional dynamic day-night cycle
+	if bool(Settings.get_value("dynamic_cycle")):
+		_cycle_timer += delta
+		if _cycle_timer >= 90.0:
+			_cycle_timer = 0.0
+			var order := ["morning", "noon", "sunset", "night"]
+			var idx := order.find(time_id)
+			set_weather(weather_id, order[(idx + 1) % order.size()], false)
+	# Move the rain & ground-splash volumes with the camera/bus
+	if follow != null and is_instance_valid(follow):
+		if _rain != null and _rain.visible:
+			var cam_back: Vector3 = follow.global_transform.basis.z
+			var target: Vector3 = follow.global_position - cam_back * 9.0 + Vector3(0.0, 15.0, 0.0)
+			_rain.global_position = _rain.global_position.lerp(target, clampf(delta * 8.0, 0.0, 1.0))
+		if _splash != null and _splash.visible:
+			var starget := Vector3(follow.global_position.x, 0.14, follow.global_position.z)
+			_splash.global_position = _splash.global_position.lerp(starget, clampf(delta * 10.0, 0.0, 1.0))
 	_apply_materials(clampf(delta * 0.9, 0.0, 1.0))
 	_apply_environment(clampf(delta * 2.0, 0.0, 1.0))
 
@@ -253,6 +302,17 @@ func _apply_materials(k: float) -> void:
 		m.roughness = lerpf(m.roughness, base_r * wet_r, k)
 		m.metallic = lerpf(m.metallic, 0.0 + 0.38 * _wet, k)
 	if world != null:
+		var refl_on := Settings.reflections_active()
+		var eff_wet: float = _wet if refl_on else _wet * 0.25
+		for sm in world.road_shader_mats:
+			if is_instance_valid(sm):
+				sm.set_shader_parameter("wetness", eff_wet)
+				sm.set_shader_parameter("puddle_sky_color", _sky_horizon)
+		for wm in world.water_shader_mats:
+			if is_instance_valid(wm):
+				wm.set_shader_parameter("sky_tint", _sky_horizon)
+				wm.set_shader_parameter("rain_ripples", rain_fraction)
+				wm.set_shader_parameter("reflection_strength", 0.9 if refl_on else 0.25)
 		for m2 in world.lamp_mats:
 			if is_instance_valid(m2):
 				m2.emission_energy_multiplier = lerpf(m2.emission_energy_multiplier, _lamp_energy, k)

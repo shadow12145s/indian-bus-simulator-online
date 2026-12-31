@@ -99,7 +99,7 @@ func _test_data() -> void:
 				all_ok = false
 				print("    missing key %s on bus %s" % [k, bid])
 	_check(all_ok, "every bus defines all required technical fields")
-	_check(GameData.route_ids().size() == 5, "5 career routes defined")
+	_check(GameData.route_ids().size() == 8, "8 career routes defined")
 	for rid in GameData.route_ids():
 		var r: Dictionary = GameData.get_route(str(rid))
 		_check(r.get("stops", []).size() >= 3, "route %s has 3+ stops" % str(rid))
@@ -108,7 +108,14 @@ func _test_data() -> void:
 			if not WorldData.STOPS.has(str(sid)):
 				all_stops_known = false
 		_check(all_stops_known, "route %s stops are all real bus stops" % str(rid))
-	_check(WorldData.STOPS.size() == 5, "5 world bus stops")
+	_check(WorldData.STOPS.size() == 8, "8 world bus stops")
+	_check(ResourceLoader.exists("res://shaders/water_planar.gdshader"), "water planar shader present")
+	_check(ResourceLoader.exists("res://shaders/wet_road.gdshader"), "wet road shader present")
+	_check(ResourceLoader.exists("res://shaders/volumetric_mist.gdshader"), "volumetric mist shader present")
+	_check(ResourceLoader.exists("res://shaders/bus_paint.gdshader"), "bus paint shader present")
+	_check(ResourceLoader.exists("res://shaders/foliage_wind.gdshader"), "foliage wind shader present")
+	var bcounts := AssetBank.baked_asset_count()
+	_check(bcounts is Dictionary and bcounts.has("textures") and bcounts.has("skies") and bcounts.has("audio") and bcounts.has("music"), "AssetBank reports baked pack categories")
 	_check(GameData.format_money(123456) == "₹1,23,456", "Indian money formatting 1,23,456")
 	_check(GameData.format_money(999) == "₹999", "Indian money formatting 999")
 	_check(GameData.format_money(-1500) == "-₹1,500", "negative money formatting")
@@ -210,6 +217,11 @@ func _test_settings() -> void:
 	Settings.set_value("quality", "high")
 	_check(Settings.traffic_count() == 14, "high quality traffic count 14")
 	_check(Settings.rain_amount() == 520, "high quality rain budget 520")
+	Settings.set_value("quality", "ultra")
+	_check(Settings.traffic_count() == 20, "ultra quality traffic count 20")
+	_check(Settings.rain_amount() == 850, "ultra quality rain budget 850")
+	_check(Settings.shadow_atlas_size() == 4096, "ultra shadow atlas 4096")
+	_check(Settings.is_ultra(), "is_ultra() true on ultra preset")
 	Settings.set_value("show_touch", false)
 	_check(bool(Settings.get_value("show_touch")) == false, "settings values can be toggled")
 	_check(Settings.render_scale_value() >= 0.6 and Settings.render_scale_value() <= 1.0, "render scale clamped")

@@ -73,6 +73,8 @@ func _fill() -> void:
 	_slider(lv, "Master volume", "master_volume", 0.0, 1.0, 0.05, "pct")
 	_slider(lv, "Engine & vehicle sounds", "engine_volume", 0.0, 1.0, 0.05, "pct")
 	_slider(lv, "Horns, rain & interface", "sfx_volume", 0.0, 1.0, 0.05, "pct")
+	_slider(lv, "Background music", "music_volume", 0.0, 1.0, 0.05, "pct")
+	_slider(lv, "World ambience", "ambience_volume", 0.0, 1.0, 0.05, "pct")
 	lv.add_child(UIFactory.divider())
 	lv.add_child(MenuKit.section("TOUCH CONTROLS"))
 	_check(lv, "Show touch controls in game", "show_touch", "Turn off if you drive with a keyboard or gamepad.")
@@ -104,10 +106,15 @@ func _fill() -> void:
 	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rscroll.add_child(rv)
 	rv.add_child(MenuKit.section("GRAPHICS"))
-	_option(rv, "Quality preset", "quality", ["Low", "Medium", "High"], ["low", "medium", "high"], "Low and Medium suit budget phones; High adds draw distance, denser traffic, rain particles and sharper shadows.")
+	_option(rv, "Quality preset", "quality", ["Low", "Medium", "High", "Ultra"], ["low", "medium", "high", "ultra"], "Low and Medium suit budget phones; High adds draw distance, denser traffic and sharper shadows; Ultra unlocks 4K shadow atlas, bloom, wet reflections, mist & max traffic.")
 	_slider(rv, "3D render scale", "render_scale", 0.6, 1.0, 0.05, "pct")
 	_slider(rv, "Rain particle budget", "rain_budget", 0.25, 2.0, 0.25, "x")
 	_check(rv, "Dynamic shadows", "shadows", "Disable for extra speed on older devices.")
+	_check(rv, "Wet road & water reflections", "reflections", "Fresnel sky/puddle reflections on rivers and rain-soaked asphalt.")
+	_check(rv, "Cinematic bloom / glow", "bloom", "Soft highlight halo on headlights, streetlamps, sun & signals.")
+	_check(rv, "Volumetric mist & light shafts", "volumetric_mist", "Drifting forest/river mist and atmospheric haze layers.")
+	_check(rv, "Dynamic day-night cycle", "dynamic_cycle", "Slowly advances time of day during driving sessions.")
+	_option(rv, "Frame rate target", "target_fps", ["30 FPS (Battery Saver)", "60 FPS (Balanced)", "90 FPS (Smooth)", "120 FPS (Flagship)"], [30, 60, 90, 120], "Caps frame rate for stable Android frame pacing and thermals.")
 	_check(rv, "Show FPS counter", "show_fps", "")
 	rv.add_child(UIFactory.divider())
 	rv.add_child(MenuKit.section("DEFAULT GAME CAMERA"))
@@ -119,7 +126,9 @@ func _fill() -> void:
 	rv.add_child(MenuKit.kv("Renderer", "GL Compatibility (Android + desktop)"))
 	rv.add_child(MenuKit.kv("Multiplayer", "Authoritative ENet server · UDP port %d" % GameData.DEFAULT_PORT))
 	rv.add_child(MenuKit.kv("Save file", "user://profile.json"))
-	var about := UIFactory.label("Every model, texture-free PBR material, sky, road and sound effect in this game is generated procedurally by the project's own GDScript. Fonts: Poppins and Noto Sans Devanagari (SIL Open Font License).", "SmallLabel", 12, UIFactory.C_MUTED)
+	var counts := AssetBank.baked_asset_count()
+	var pack_text := "Baked HD pack active (%d textures, %d HDRI skies, %d audio, %d music tracks)." % [counts["textures"], counts["skies"], counts["audio"], counts["music"]] if AssetBank.has_baked_pack() else "Procedural fallback mode (no baked HD pack found)."
+	var about := UIFactory.label(pack_text + " Fonts: Poppins and Noto Sans Devanagari (SIL Open Font License).", "SmallLabel", 12, UIFactory.C_MUTED)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rv.add_child(about)
 

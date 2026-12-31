@@ -27,6 +27,11 @@ var _remote_root: Node3D
 var _send_timer := 0.0
 var _touch: TouchControls
 var _leaving := false
+var _exhaust_fx: CPUParticles3D
+var _spray_fx: CPUParticles3D
+var _dust_fx: CPUParticles3D
+var _spark_fx: CPUParticles3D
+var _ambience_timer := 0.0
 var _seed := 4242
 var _route_id := "city_express"
 var _weather_id := "sunny"
@@ -168,11 +173,91 @@ func _build_gameplay() -> void:
 	bus_audio.setup(bus)
 	bus_audio.set_weather(_weather_id)
 	weather.set_follow(bus)
+	_build_bus_particles()
+	if AudioManager != null and AudioManager.has_method("play_music"):
+		AudioManager.play_music("night_drive" if _time_id == "night" else ("monsoon_mood" if _weather_id in ["rain", "heavy_rain"] else "highway_sunrise"))
 	# Signals
 	if not bus.collision_occurred.is_connected(_on_bus_collision):
 		bus.collision_occurred.connect(_on_bus_collision)
 	if not bus.impact_feedback.is_connected(_on_impact_feedback):
 		bus.impact_feedback.connect(_on_impact_feedback)
+
+func _build_bus_particles() -> void:
+	if bus == null:
+		return
+	var is_ev := str(bus.engine_type) == "electric"
+	if not is_ev:
+		_exhaust_fx = _make_fx_node("ExhaustSmoke", 24, 0.9, Color(0.28, 0.28, 0.30, 0.34), Vector2(0.32, 0.32), Vector3(-0.95, 0.45, bus.body_length * 0.5 + 0.1), Vector3(0.0, 0.6, 1.4), 0.7)
+		bus.add_child(_exhaust_fx)
+	_spray_fx = _make_fx_node("TireRainSpray", 36, 0.48, Color(0.84, 0.91, 0.98, 0.38), Vector2(0.38, 0.38), Vector3(0.0, 0.25, 2.2), Vector3(0.0, 0.8, 3.2), -2.2)
+	_spray_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_spray_fx.emission_box_extents = Vector3(1.15, 0.1, 0.4)
+	bus.add_child(_spray_fx)
+	_dust_fx = _make_fx_node("OffroadDust", 28, 0.75, Color(0.68, 0.58, 0.44, 0.34), Vector2(0.55, 0.55), Vector3(0.0, 0.25, 2.4), Vector3(0.0, 0.9, 2.2), 0.2)
+	_dust_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_dust_fx.emission_box_extents = Vector3(1.15, 0.1, 0.4)
+	bus.add_child(_dust_fx)
+	_spark_fx = _make_fx_node("ImpactSparks", 18, 0.32, Color(1.0, 0.76, 0.24, 0.9), Vector2(0.09, 0.09), Vector3(0.0, 1.1, -bus.body_length * 0.5), Vector3(0.0, 3.5, 0.0), -11.0)
+	_spark_fx.one_shot = true
+	_spark_fx.explosiveness = 0.95
+	bus.add_child(_spark_fx)
+
+func _make_fx_node(fx_name: String, amount: int, life: float, col: Color, sz: Vector2, pos: Vector3, vel_dir: Vector3, grav_y: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = fx_name
+	p.emitting = false
+	p.amount = amount
+	p.lifetime = life
+	p.local_coords = false
+	p.position = pos
+	p.direction = vel_dir.normalized() if vel_dir.length() > 0.01 else Vector3.UP
+	p.spread = 32.0
+	p.gravity = Vector3(0.0, grav_y, 0.0)
+	p.initial_velocity_min = maxf(0.8, vel_dir.length() * 0.5)
+	p.initial_velocity_max = maxf(1.8, vel_dir.length() * 1.4)
+	p.scale_amount_min = 0.65
+	p.scale_amount_max = 1.65
+	var q := QuadMesh.new()
+	q.size = sz
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = col
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.disable_receive_shadows = true
+	q.material = m
+	p.mesh = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+func _update_fx_and_ambience(delta: float) -> void:
+	if bus == null or weather == null:
+		return
+	var spd: float = absf(bus.speed)
+	var is_low := str(Settings.get_value("quality")) == "low"
+	if _exhaust_fx != null:
+		_exhaust_fx.emitting = (not is_low) and (bus.throttle_smooth > 0.12 or spd > 1.2)
+	if _spray_fx != null:
+		_spray_fx.emitting = (not is_low) and weather.is_wet() and spd > 4.0
+	if _dust_fx != null:
+		_dust_fx.emitting = (not is_low) and (not bus.surface_on_road) and spd > 2.5
+	_ambience_timer += delta
+	if _ambience_timer >= 2.0:
+		_ambience_timer = 0.0
+		if AudioManager != null and AudioManager.has_method("set_ambience"):
+			var p := bus.global_position
+			var amb := "highway"
+			if weather.weather_id in ["rain", "heavy_rain"]:
+				amb = "monsoon"
+			elif p.x < -158.0 and p.z > -130.0 and p.z < 130.0:
+				amb = "city"
+			elif p.z > 125.0 and p.x < -15.0:
+				amb = "forest"
+			elif p.z > 125.0 and p.x >= 10.0:
+				amb = "village"
+			elif weather.time_id == "night":
+				amb = "night"
+			AudioManager.set_ambience(amb, -13.0)
 
 func _build_hud() -> void:
 	hud = GameHud.new()
@@ -220,6 +305,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if not _built:
 		return
+	_update_fx_and_ambience(delta)
 	if is_online:
 		_send_timer += delta
 		if _send_timer >= STATE_SEND_INTERVAL:
@@ -360,6 +446,9 @@ func _on_bus_collision(strength: float) -> void:
 func _on_impact_feedback(strength: float) -> void:
 	if camera != null:
 		camera.add_shake(clampf(strength * 0.04, 0.12, 0.7))
+	if _spark_fx != null and strength >= 3.5:
+		_spark_fx.restart()
+		_spark_fx.emitting = true
 
 func _on_vehicle_hit(strength: float, kind: String) -> void:
 	if bus == null or hud == null:
@@ -509,6 +598,13 @@ func _on_disconnected(reason: String) -> void:
 	if hud != null:
 		hud.show_hint(reason, 3.0, "DangerPanel")
 	exit_requested.emit(true)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and not is_online and _built:
+		if get_tree() != null:
+			get_tree().paused = true
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		Settings.apply_render_settings()
 
 func _exit_tree() -> void:
 	if get_tree() != null:

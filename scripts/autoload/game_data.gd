@@ -3,7 +3,7 @@ extends Node
 ## and input map registration. Pure data + helper functions, no scene dependencies.
 
 const GAME_TITLE := "INDIAN BUS SIMULATOR ONLINE"
-const GAME_VERSION := "1.0.0"
+const GAME_VERSION := "2.0.0"
 const BUS_ORDER: Array[String] = ["ordinary", "mini", "deluxe", "school", "ac_seater", "sleeper", "electric", "volvo"]
 const PART_ORDER: Array[String] = ["engine", "brakes", "suspension"]
 const MAX_UPGRADE_LEVEL := 3
@@ -166,6 +166,27 @@ const ROUTES := {
 		"stops": ["railway", "dhaba", "village", "forest", "city_stand"],
 		"reward": 42000, "base_fare": 190, "required_level": 4, "time_limit": 0,
 		"recommended_bus": "sleeper", "difficulty": "Challenging",
+	},
+	"river_ghat_shuttle": {
+		"id": "river_ghat_shuttle", "name": "River Ghat Shuttle", "hindi": "नदी घाट शटल",
+		"desc": "Village Chaupal → River Ghat → Highway Dhaba → Transport Plaza. Breezy lakeside cruise.",
+		"stops": ["village", "ghat", "dhaba", "plaza"],
+		"reward": 29000, "base_fare": 135, "required_level": 2, "time_limit": 0,
+		"recommended_bus": "ac_seater", "difficulty": "Medium",
+	},
+	"hilltop_express": {
+		"id": "hilltop_express", "name": "Hilltop Express", "hindi": "हिलटॉप एक्सप्रेस",
+		"desc": "City Bus Stand → Hilltop Bypass → Railway Station → Transport Plaza.",
+		"stops": ["city_stand", "hilltop", "railway", "plaza"],
+		"reward": 38000, "base_fare": 165, "required_level": 3, "time_limit": 0,
+		"recommended_bus": "electric", "difficulty": "Medium",
+	},
+	"grand_bharat_tour": {
+		"id": "grand_bharat_tour", "name": "Grand Bharat Tour", "hindi": "ग्रैंड भारत टूर",
+		"desc": "All 8 major stops around NH-48: City, Hilltop, Railway, Plaza, Dhaba, Ghat, Village & Forest.",
+		"stops": ["city_stand", "hilltop", "railway", "plaza", "dhaba", "ghat", "village", "forest"],
+		"reward": 68000, "base_fare": 240, "required_level": 5, "time_limit": 0,
+		"recommended_bus": "volvo", "difficulty": "Challenging",
 	},
 }
 

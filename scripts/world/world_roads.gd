@@ -2,35 +2,74 @@ class_name WorldRoads
 extends RefCounted
 ## Builds every road surface from WorldData.road_definitions(), plus lane
 ## markings (dashed centre lines + solid edges) batched into multimeshes.
+## Uses wet_road.gdshader + Colab-baked 2K asphalt PBR maps for puddle reflections.
 
 const ROAD_KINDS := {
-	"highway": {"color": Color("#2B2F36"), "rough": 0.82},
-	"city": {"color": Color("#33373F"), "rough": 0.86},
-	"rural": {"color": Color("#464440"), "rough": 0.92},
-	"village": {"color": Color("#5A5148"), "rough": 0.95},
-	"forest": {"color": Color("#3C3F36"), "rough": 0.95},
+	"highway": {"color": Color("#2B2F36"), "rough": 0.82, "tex": "asphalt_highway"},
+	"city": {"color": Color("#33373F"), "rough": 0.86, "tex": "asphalt_city"},
+	"rural": {"color": Color("#464440"), "rough": 0.92, "tex": "rural_road"},
+	"village": {"color": Color("#5A5148"), "rough": 0.95, "tex": "dirt_village"},
+	"forest": {"color": Color("#3C3F36"), "rough": 0.95, "tex": "forest_trail"},
 }
 
 static func road_material(kit: WorldKit, kind: String) -> StandardMaterial3D:
 	var cfg: Dictionary = ROAD_KINDS.get(kind, ROAD_KINDS["highway"])
-	return kit.mat(cfg["color"], float(cfg["rough"]), 0.0)
+	return kit.pbr_mat(str(cfg["tex"]), cfg["color"], float(cfg["rough"]), 0.16, 0.9)
+
+static func _make_wet_road_mat(kind: String) -> Material:
+	var cfg: Dictionary = ROAD_KINDS.get(kind, ROAD_KINDS["highway"])
+	var shader := load("res://shaders/wet_road.gdshader") as Shader
+	if shader == null:
+		return null
+	var sm := ShaderMaterial.new()
+	sm.shader = shader
+	sm.set_shader_parameter("road_color", cfg["color"])
+	sm.set_shader_parameter("base_roughness", float(cfg["rough"]))
+	sm.set_shader_parameter("wetness", 0.0)
+	sm.set_shader_parameter("uv_scale", 0.14 if kind in ["highway", "city"] else 0.18)
+	var set_name := str(cfg["tex"])
+	var albedo := AssetBank.load_texture(set_name + "_albedo.png")
+	if albedo != null:
+		sm.set_shader_parameter("albedo_tex", albedo)
+		sm.set_shader_parameter("has_albedo_tex", true)
+	var normal := AssetBank.load_texture(set_name + "_normal.png")
+	if normal != null:
+		sm.set_shader_parameter("normal_tex", normal)
+		sm.set_shader_parameter("has_normal_tex", true)
+	var rough := AssetBank.load_texture(set_name + "_roughness.png")
+	if rough != null:
+		sm.set_shader_parameter("rough_tex", rough)
+		sm.set_shader_parameter("has_rough_tex", true)
+	return sm
 
 static func build(world: Node3D, kit: WorldKit, iw: IndianWorld) -> void:
 	var group_node := kit.group(world, "Roads")
 	var all_dash: Array = []
 	var all_edge: Array = []
-	var dirt_mat := kit.mat(Color("#6E6453"), 0.97, 0.0)
+	var dirt_mat := kit.pbr_mat("dry_earth", Color("#6E6453"), 0.97, 0.18, 0.7)
 	var white_mat := kit.mat(Color("#E9E4D4"), 0.72, 0.0)
 	var yellow_mat := kit.mat(Color("#E8B93A"), 0.72, 0.0)
 	var rural_dash: Array = []
+	var kind_mats: Dictionary = {}
 	for road in WorldData.road_definitions():
 		var kind := str(road["kind"])
 		var width: float = road["width"]
 		var pts: Array = road["points"]
 		var closed: bool = road["closed"]
-		var mat := road_material(kit, kind)
-		if kind in ["highway", "city"]:
-			iw.register_road_material(mat)
+		var mat: Material = kind_mats.get(kind, null)
+		if mat == null:
+			if kind in ["highway", "city", "rural"]:
+				var sm := _make_wet_road_mat(kind)
+				if sm is ShaderMaterial:
+					var sm_cast := sm as ShaderMaterial
+					mat = sm_cast
+					iw.register_road_shader_material(sm_cast)
+			if mat == null:
+				var std := road_material(kit, kind)
+				mat = std
+				if kind in ["highway", "city"]:
+					iw.register_road_material(std)
+			kind_mats[kind] = mat
 		var count := pts.size()
 		var segs := count if closed else count - 1
 		for i in range(segs):

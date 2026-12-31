@@ -55,8 +55,8 @@ static func build(world: Node3D, kit: WorldKit, iw: IndianWorld) -> void:
 			elif rng.randf() < 0.28:
 				height = rng.randf_range(20.0, 30.0)
 			var col: Color = BUILDING_COLORS[rng.randi_range(0, BUILDING_COLORS.size() - 1)]
-			var bmat := kit.mat(col, 0.86, 0.0)
-			var trim_mat := kit.mat(col.darkened(0.28), 0.8, 0.0)
+			var bmat: StandardMaterial3D = kit.pbr_mat("city_plaster" if (ci + bi) % 2 == 0 else "brick_wall", col, 0.86, 0.28, 0.85)
+			var trim_mat: StandardMaterial3D = kit.pbr_mat("concrete_weathered", col.darkened(0.28), 0.82, 0.32, 0.7)
 			var shop_name: String = SHOP_NAMES[shop_idx % SHOP_NAMES.size()]
 			shop_idx += 1
 			if ci == 0 and bi == 0:
@@ -189,9 +189,9 @@ static func _build_street_furniture(city: Node3D, kit: WorldKit, iw: IndianWorld
 				kit.box(city, Vector3(1.8, 0.1, 0.1), p + Vector3(-float(sx) * 0.85, 7.55, 0), pole_mat)
 				kit.box(city, Vector3(0.55, 0.14, 0.28), p + Vector3(-float(sx) * 1.7, 7.45, 0), lamp_mat)
 	# Pavement trees along the city roads
-	var trunk_mat := kit.mat(Color("#5D4037"), 0.95, 0.0)
-	var leaf_a := kit.mat(Color("#2F7D32"), 0.9, 0.0)
-	var leaf_b := kit.mat(Color("#3E9142"), 0.9, 0.0)
+	var trunk_mat := kit.pbr_mat("tree_bark", Color("#5D4037"), 0.95, 0.45, 0.95)
+	var leaf_a := kit.pbr_mat("foliage", Color("#2F7D32"), 0.9, 0.35, 0.7)
+	var leaf_b := kit.pbr_mat("foliage", Color("#3E9142"), 0.9, 0.35, 0.7)
 	var trunk_tf: Array = []
 	var leaf_a_tf: Array = []
 	var leaf_b_tf: Array = []
