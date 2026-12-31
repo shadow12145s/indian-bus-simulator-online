@@ -156,6 +156,32 @@ func set_identity(new_name: String, new_company: String) -> void:
 		profile["company_name"] = cp
 	_notify_changed()
 
+func get_bus_condition(bus_id: String) -> float:
+	var owned: Dictionary = profile.get("owned_buses", {})
+	if not owned.has(bus_id):
+		return 100.0
+	return clampf(float(owned[bus_id].get("condition", 100.0)), 0.0, 100.0)
+
+func set_bus_condition(bus_id: String, value: float) -> void:
+	var owned: Dictionary = profile.get("owned_buses", {})
+	if not owned.has(bus_id):
+		return
+	owned[bus_id]["condition"] = clampf(value, 10.0, 100.0)
+	_notify_changed()
+
+func repair_cost(bus_id: String) -> int:
+	var wear := 100.0 - get_bus_condition(bus_id)
+	return int(round(wear * 120.0))
+
+func repair_bus(bus_id: String) -> Dictionary:
+	var cost := repair_cost(bus_id)
+	if cost <= 0:
+		return {"ok": false, "reason": "Bus is already in top condition."}
+	if not spend(cost):
+		return {"ok": false, "reason": "Not enough money for repairs."}
+	set_bus_condition(bus_id, 100.0)
+	return {"ok": true, "cost": cost}
+
 func get_money() -> int:
 	return int(profile.get("money", 0))
 

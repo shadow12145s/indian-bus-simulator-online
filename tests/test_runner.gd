@@ -128,7 +128,12 @@ func _test_data() -> void:
 	_check(float(up_stats["suspension_stiffness"]) > float(base_spec["suspension_stiffness"]) * 1.24, "suspension upgrades stiffen the bus")
 	var cleaned := GameData.clean_text("  <b>Ravi</b> [x]  ", 18)
 	_check(not cleaned.contains("<") and not cleaned.contains("[") and cleaned.length() <= 18, "clean_text strips markup")
-	_check(GameData.WEATHERS.size() == 4 and GameData.TIMES.size() == 4, "4 weathers and 4 times of day")
+	_check(GameData.WEATHERS.size() == 5 and GameData.TIMES.size() == 6, "5 weathers and 6 times of day")
+	_check(BusCamera.MODE_NAMES.size() == 6, "6 camera modes defined")
+	_check(TrafficSystem.KINDS.size() == 7, "7 Indian traffic vehicle kinds defined")
+	for sname in ["engine_start", "engine_stop", "wiper_swish", "stop_announce", "turbo_whine"]:
+		_check(AudioManager.get_stream(sname) != null, "audio stream built: " + sname)
+	_check(InputMap.has_action("ignition"), "ignition input action registered")
 
 # ===========================================================================
 # 2. Save / economy
@@ -197,6 +202,11 @@ func _test_save_and_economy() -> void:
 	_check(SaveManager.drivers().is_empty(), "driver list empty after dismissal")
 	# Level / unlock gating
 	_check(not SaveManager.owns_bus("volvo"), "expensive bus not owned")
+	SaveManager.set_bus_condition("ordinary", 70.0)
+	_check(is_equal_approx(SaveManager.get_bus_condition("ordinary"), 70.0), "bus condition saved")
+	SaveManager.add_money(20000)
+	var rep := SaveManager.repair_bus("ordinary")
+	_check(bool(rep.get("ok", false)) and is_equal_approx(SaveManager.get_bus_condition("ordinary"), 100.0), "garage repair restores condition to 100%")
 	r = SaveManager.buy_bus("volvo")
 	_check(not bool(r.get("ok", true)), "locked high-level bus cannot be bought at level 1")
 	SaveManager.reset_profile()

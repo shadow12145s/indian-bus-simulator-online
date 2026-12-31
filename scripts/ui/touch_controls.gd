@@ -17,6 +17,7 @@ const UTIL_ROW1 := [
 	{"id": "horn", "label": "HORN", "flag": "horn"},
 ]
 const UTIL_ROW2 := [
+	{"id": "ignition", "label": "ENG", "flag": "engine_on"},
 	{"id": "lights", "label": "LIGHT", "flag": "lights"},
 	{"id": "wipers", "label": "WIPER", "flag": "wipers"},
 	{"id": "camera", "label": "CAM", "flag": ""},
@@ -65,7 +66,7 @@ func _ready() -> void:
 	_layout()
 
 func _on_settings_changed(key: String) -> void:
-	if key in ["show_touch", "touch_scale", "touch_opacity", "steer_on_left"] or key == "":
+	if key in ["show_touch", "touch_scale", "touch_opacity", "steer_on_left", "steer_mode"] or key == "":
 		_opacity = float(Settings.get_value("touch_opacity"))
 		set_enabled(bool(Settings.get_value("show_touch")))
 		_layout()
@@ -164,11 +165,22 @@ func _draw() -> void:
 	if not enabled or _steer_r <= 1.0:
 		return
 	var a: float = clampf(_opacity, 0.25, 1.0)
-	_draw_steering(a)
+	if str(Settings.get_value("steer_mode")) == "buttons":
+		_draw_steer_buttons(a)
+	else:
+		_draw_steering(a)
 	_draw_pedal(_throttle_center, _throttle_r, "GO", "THROTTLE", Color(0.18, 0.76, 0.52), throttle_value > 0.01, a)
 	_draw_pedal(_brake_center, _brake_r, "STOP", "BRAKE", Color(0.92, 0.32, 0.32), brake_value > 0.01, a)
 	_draw_pedal(_hand_center, _hand_r, "P", "HANDBRAKE", Color(0.98, 0.62, 0.11), handbrake_on, a)
 	_draw_utility(a)
+
+func _draw_steer_buttons(a: float) -> void:
+	var c := _steer_center
+	var r := _steer_r * 0.56
+	var lc := Vector2(c.x - r * 1.15, c.y + 18.0 * _scale)
+	var rc := Vector2(c.x + r * 1.15, c.y + 18.0 * _scale)
+	_draw_pedal(lc, r, "◀", "LEFT", Color(0.98, 0.65, 0.16), steer_value < -0.2, a)
+	_draw_pedal(rc, r, "▶", "RIGHT", Color(0.98, 0.65, 0.16), steer_value > 0.2, a)
 
 func _draw_steering(a: float) -> void:
 	var c := _steer_center
@@ -274,7 +286,15 @@ func _hit(p: Vector2) -> String:
 		return "brake"
 	if p.distance_to(_hand_center) <= _hand_r + 10.0 * _scale:
 		return "handbrake"
-	if p.distance_to(_steer_center) <= _steer_r + 22.0 * _scale:
+	if str(Settings.get_value("steer_mode")) == "buttons":
+		var r := _steer_r * 0.56
+		var lc := Vector2(_steer_center.x - r * 1.15, _steer_center.y + 18.0 * _scale)
+		var rc := Vector2(_steer_center.x + r * 1.15, _steer_center.y + 18.0 * _scale)
+		if p.distance_to(lc) <= r + 14.0 * _scale:
+			return "steer_left_btn"
+		if p.distance_to(rc) <= r + 14.0 * _scale:
+			return "steer_right_btn"
+	elif p.distance_to(_steer_center) <= _steer_r + 22.0 * _scale:
 		return "steer"
 	for id in _util_rects:
 		var r: Rect2 = _util_rects[id]
@@ -290,6 +310,12 @@ func _press(id: String, pos: Vector2) -> void:
 	match id:
 		"steer":
 			_update_steer(pos.x)
+			controls_changed.emit()
+		"steer_left_btn":
+			steer_value = -1.0
+			controls_changed.emit()
+		"steer_right_btn":
+			steer_value = 1.0
 			controls_changed.emit()
 		"throttle":
 			throttle_value = 1.0
@@ -311,7 +337,7 @@ func _press(id: String, pos: Vector2) -> void:
 
 func _release(id: String) -> void:
 	match id:
-		"steer":
+		"steer", "steer_left_btn", "steer_right_btn":
 			steer_value = 0.0
 		"throttle":
 			throttle_value = 0.0

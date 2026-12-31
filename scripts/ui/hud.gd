@@ -424,6 +424,19 @@ func _refresh_speed() -> void:
 	speedo.door_open = bus.door_open
 	speedo.lights_on = bus.lights_on
 	speedo.handbrake = bus.handbrake_input
+	speedo.engine_on = bus.engine_on
+	speedo.fuel_pct = bus.fuel
+	speedo.is_electric = bus.engine_type == "electric"
+	speedo.condition_pct = bus.condition
+	if touch != null:
+		touch.state_flags["engine_on"] = bus.engine_on
+		touch.state_flags["ind_left"] = bus.indicator_left
+		touch.state_flags["ind_right"] = bus.indicator_right
+		touch.state_flags["hazard"] = bus.hazard_on
+		touch.state_flags["doors"] = bus.door_open
+		touch.state_flags["lights"] = bus.lights_on
+		touch.state_flags["wipers"] = bus.wipers_on
+		touch.state_flags["reverse"] = bus.gear == -1
 
 func _set_route_name(text: String) -> void:
 	_route_label.text = text

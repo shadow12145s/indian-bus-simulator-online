@@ -192,6 +192,10 @@ func _build_gameplay() -> void:
 		bus.collision_occurred.connect(_on_bus_collision)
 	if not bus.impact_feedback.is_connected(_on_impact_feedback):
 		bus.impact_feedback.connect(_on_impact_feedback)
+	if bus.has_signal("refueled") and not bus.refueled.is_connected(_on_bus_refueled):
+		bus.refueled.connect(_on_bus_refueled)
+	if route != null and not route.stop_completed.is_connected(_on_stop_completed_audio):
+		route.stop_completed.connect(_on_stop_completed_audio)
 
 func _build_bus_particles() -> void:
 	if bus == null:
@@ -372,6 +376,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cycle_camera()
 	elif event.is_action_pressed("wipers"):
 		bus.set_wipers(not bus.wipers_on)
+	elif event.is_action_pressed("ignition"):
+		var on := bus.toggle_engine()
+		hud.show_hint("Engine ON" if on else "Engine OFF — press I or ENG to start.", 1.8)
 
 func _on_touch_action(action: String) -> void:
 	if bus == null or hud == null:
@@ -404,6 +411,9 @@ func _on_touch_action(action: String) -> void:
 			bus.toggle_hazard()
 		"wipers":
 			bus.set_wipers(not bus.wipers_on)
+		"ignition":
+			var on := bus.toggle_engine()
+			hud.show_hint("Engine ON" if on else "Engine OFF — tap ENG to start.", 1.8)
 		"camera":
 			_cycle_camera()
 
@@ -453,6 +463,14 @@ func _cycle_camera() -> void:
 func _on_bus_collision(strength: float) -> void:
 	if route != null:
 		route.notify_collision(strength)
+
+func _on_bus_refueled(_litres: float) -> void:
+	if hud != null:
+		hud.show_hint("Refueling… Tank %d%%" % int(round(bus.fuel)), 1.6, "GoodPanel")
+
+func _on_stop_completed_audio(_sid: String, _idx: int, _b: int, _a: int, _p: bool) -> void:
+	if bus_audio != null and bus_audio.has_method("play_stop_announcement"):
+		bus_audio.play_stop_announcement()
 
 func _on_impact_feedback(strength: float) -> void:
 	if camera != null:

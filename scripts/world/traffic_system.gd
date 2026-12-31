@@ -13,6 +13,8 @@ const KINDS := {
 	"car": {"len": 4.2, "width": 1.8, "vmin": 12.5, "vmax": 18.5},
 	"auto": {"len": 2.8, "width": 1.35, "vmin": 7.5, "vmax": 10.5},
 	"bike": {"len": 2.1, "width": 0.8, "vmin": 11.0, "vmax": 17.0},
+	"tractor": {"len": 6.4, "width": 2.1, "vmin": 5.2, "vmax": 7.6},
+	"bicycle": {"len": 1.8, "width": 0.6, "vmin": 3.4, "vmax": 5.0},
 }
 const TRUCK_COLORS := [Color("#1E88E5"), Color("#E53935"), Color("#43A047"), Color("#FB8C00"), Color("#6D4C41"), Color("#00897B")]
 const CAR_COLORS := [Color("#F5F5F5"), Color("#C62828"), Color("#1565C0"), Color("#2E7D32"), Color("#757575"), Color("#F9A825"), Color("#6A1B9A")]
@@ -99,13 +101,23 @@ func _spawn(count: int) -> void:
 		if is_instance_valid(v["node"]):
 			v["node"].queue_free()
 	vehicles.clear()
-	var kinds_pool: Array = ["truck", "truck", "truck", "bus", "car", "car", "car", "car", "auto", "auto", "bike", "bike"]
+	var kinds_pool: Array = ["truck", "truck", "bus", "car", "car", "car", "auto", "auto", "bike", "bike", "tractor", "bicycle"]
+	var lane_count_same := maxi(1, int(ceil(float(count) * 0.6)))
+	var lane_count_opp := maxi(1, count - lane_count_same)
+	var same_i := 0
+	var opp_i := 0
 	for i in range(count):
 		var kind: String = kinds_pool[_rng.randi_range(0, kinds_pool.size() - 1)]
 		var cfg: Dictionary = KINDS[kind]
-		var same_dir: bool = _rng.randf() < 0.6
-		var offset: float = (WorldData.LANE_OFFSET if same_dir else -WorldData.LANE_OFFSET) + _rng.randf_range(-0.65, 0.65)
-		var progress: float = (float(i) + _rng.randf_range(0.15, 0.85)) * _loop_len / float(count)
+		var same_dir: bool = (i % 5) < 3
+		var offset: float = (WorldData.LANE_OFFSET if same_dir else -WorldData.LANE_OFFSET) + _rng.randf_range(-0.45, 0.45)
+		var slot := same_i if same_dir else opp_i
+		var total_in_lane := lane_count_same if same_dir else lane_count_opp
+		if same_dir:
+			same_i += 1
+		else:
+			opp_i += 1
+		var progress: float = fposmod((float(slot) + 0.35) * (_loop_len / float(total_in_lane)), _loop_len)
 		var speed: float = _rng.randf_range(float(cfg["vmin"]), float(cfg["vmax"]))
 		var node := Node3D.new()
 		node.name = "Traffic_%s_%d" % [kind, i]
@@ -113,7 +125,8 @@ func _spawn(count: int) -> void:
 		_build_vehicle_model(node, kind)
 		var v := {
 			"node": node, "kind": kind, "offset": offset, "dir": 1.0 if same_dir else -1.0,
-			"speed": speed, "progress": progress, "len": float(cfg["len"]), "width": float(cfg["width"]),
+			"speed": speed, "target_speed": speed, "cur_speed": speed,
+			"progress": progress, "len": float(cfg["len"]), "width": float(cfg["width"]),
 			"hit_cd": 0.0, "honk_cd": _rng.randf_range(2.0, 16.0), "honk_player": null, "stopped": 0.0,
 		}
 		vehicles.append(v)
@@ -195,6 +208,27 @@ func _build_vehicle_model(node: Node3D, kind: String) -> void:
 				_add_mesh(node, "", _wheel_mesh(0.26), Vector3(0, 0.26, wz4), dark, Vector3(0, 0, 90))
 				_add_mesh(node, "", _wheel_mesh(0.26), Vector3(0, 0.26, wz4), dark, Vector3(0, 0, 90))
 			_add_box(node, Vector3(0.22, 0.16, 0.06), Vector3(0, 0.8, -1.27), head)
+		"tractor":
+			var tr_body := _mat(Color("#1565C0"), 0.55, 0.25)
+			var trolley := _mat(Color("#8D6E63"), 0.85, 0.1)
+			_add_box(node, Vector3(1.2, 0.9, 2.2), Vector3(0, 1.0, -1.6), tr_body)
+			_add_box(node, Vector3(1.0, 0.9, 0.95), Vector3(0, 1.8, -1.0), _mat(Color("#EAB308"), 0.6, 0.1))
+			_add_box(node, Vector3(1.9, 0.95, 3.2), Vector3(0, 1.15, 1.5), trolley)
+			_add_mesh(node, "", _wheel_mesh(0.68), Vector3(-0.78, 0.68, -0.9), dark, Vector3(0, 0, 90))
+			_add_mesh(node, "", _wheel_mesh(0.68), Vector3(0.78, 0.68, -0.9), dark, Vector3(0, 0, 90))
+			_add_mesh(node, "", _wheel_mesh(0.40), Vector3(-0.72, 0.40, -2.5), dark, Vector3(0, 0, 90))
+			_add_mesh(node, "", _wheel_mesh(0.40), Vector3(0.72, 0.40, -2.5), dark, Vector3(0, 0, 90))
+			_add_mesh(node, "", _wheel_mesh(0.46), Vector3(-0.98, 0.46, 1.8), dark, Vector3(0, 0, 90))
+			_add_mesh(node, "", _wheel_mesh(0.46), Vector3(0.98, 0.46, 1.8), dark, Vector3(0, 0, 90))
+			_add_box(node, Vector3(0.32, 0.16, 0.06), Vector3(-0.42, 1.05, -2.72), head)
+			_add_box(node, Vector3(0.32, 0.16, 0.06), Vector3(0.42, 1.05, -2.72), head)
+		"bicycle":
+			var frame := _mat(Color("#0F766E"), 0.45, 0.5)
+			_add_box(node, Vector3(0.09, 0.55, 1.3), Vector3(0, 0.68, 0), frame)
+			_add_box(node, Vector3(0.46, 0.06, 0.06), Vector3(0, 1.02, -0.52), dark)
+			_add_box(node, Vector3(0.24, 0.55, 0.24), Vector3(0, 1.25, 0.05), _mat(Color("#F59E0B"), 0.8))
+			for wz6 in [-0.56, 0.56]:
+				_add_mesh(node, "", _wheel_mesh(0.32), Vector3(0, 0.32, wz6), dark, Vector3(0, 0, 90))
 		_:
 			var c5: Color = CAR_COLORS[_rng.randi_range(0, CAR_COLORS.size() - 1)]
 			var body5 := _mat(c5, 0.35, 0.4)
@@ -210,7 +244,8 @@ func _build_vehicle_model(node: Node3D, kind: String) -> void:
 				_add_box(node, Vector3(0.42, 0.5, 0.5), Vector3(0, 0.62, -0.15), _mat(Color("#D9C9A0"), 0.8))
 
 func _place(v: Dictionary, delta: float) -> void:
-	v["progress"] = fposmod(float(v["progress"]) + float(v["dir"]) * float(v["speed"]) * delta, _loop_len)
+	var spd_now := float(v.get("cur_speed", v["speed"]))
+	v["progress"] = fposmod(float(v["progress"]) + float(v["dir"]) * spd_now * delta, _loop_len)
 	var info: Dictionary = WorldData.point_along_loop(v["progress"], v["offset"])
 	var pos: Vector3 = info["pos"]
 	var tangent: Vector3 = info["dir"]
@@ -225,6 +260,11 @@ func _physics_process(delta: float) -> void:
 	if not active:
 		return
 	var dt: float = minf(delta, 0.05)
+	# Intelligent spacing: brake smoothly behind slower vehicles in the same lane/direction.
+	var player_prog := -1.0
+	var player_valid := (player_bus != null and is_instance_valid(player_bus) and not player_bus.is_remote)
+	if player_valid:
+		player_prog = WorldData.nearest_lane_progress(player_bus.global_position)
 	for v in vehicles:
 		var node: Node3D = v["node"]
 		if not is_instance_valid(node):
@@ -232,6 +272,38 @@ func _physics_process(delta: float) -> void:
 		v["hit_cd"] = maxf(0.0, float(v["hit_cd"]) - dt)
 		v["honk_cd"] = maxf(0.0, float(v["honk_cd"]) - dt)
 		v["stopped"] = maxf(0.0, float(v.get("stopped", 0.0)) - dt)
+		var vdir: float = float(v["dir"])
+		var desire: float = float(v.get("target_speed", v["speed"]))
+		var vprog: float = float(v["progress"])
+		var vlen: float = float(v["len"])
+		# Check lead traffic vehicle in same direction & close lateral offset
+		for other in vehicles:
+			if other == v or float(other["dir"]) != vdir:
+				continue
+			if absf(float(other["offset"]) - float(v["offset"])) > 1.8:
+				continue
+			var gap: float = fposmod((float(other["progress"]) - vprog) * vdir, _loop_len)
+			var safe_gap: float = (vlen + float(other["len"])) * 0.5 + 8.5
+			if gap > 0.1 and gap < safe_gap + 10.0:
+				var other_spd := float(other.get("cur_speed", other["speed"]))
+				if gap < safe_gap:
+					desire = minf(desire, 0.0)
+				else:
+					desire = minf(desire, other_spd * clampf((gap - safe_gap) / 10.0, 0.25, 1.0))
+		# Yield / brake behind player bus if moving in same direction
+		if player_valid and vdir > 0.0 and player_prog >= 0.0:
+			var pgap: float = fposmod(player_prog - vprog, _loop_len)
+			if pgap > 0.5 and pgap < 19.0:
+				var lateral_dist := Vector2(node.position.x - player_bus.global_position.x, node.position.z - player_bus.global_position.z).length()
+				if lateral_dist < 18.0:
+					desire = minf(desire, maxf(0.0, player_bus.speed * 0.85) if pgap > 10.0 else 0.0)
+		# Polite yield when player honks nearby
+		if player_valid and player_bus.horn_down and node.position.distance_to(player_bus.global_position) < 28.0:
+			desire *= 0.65
+		var cur_spd := float(v.get("cur_speed", v["speed"]))
+		var accel_rate := 5.5 if desire > cur_spd else 9.0
+		v["cur_speed"] = move_toward(cur_spd, desire, accel_rate * dt)
+		v["speed"] = v["cur_speed"]
 		_place(v, dt)
 	# Interaction with the player bus
 	if player_bus == null or not is_instance_valid(player_bus) or player_bus.is_remote:

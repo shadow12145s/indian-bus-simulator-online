@@ -13,8 +13,9 @@ TEMPLATES_URL="https://github.com/godotengine/godot-builds/releases/download/${G
 ACTION="${IBS_ACTION:-full}"          # full | bake | test | export | setup
 PUBLISH="${IBS_PUBLISH:-1}"
 SKIP_BAKE="${IBS_SKIP_BAKE:-0}"
-APK_NAME="IndianBusSimulatorOnline-v2.apk"
-RELEASE_TAG="${IBS_RELEASE_TAG:-v2.0.0}"
+APK_NAME="IndianBusSimulatorOnline-v3.apk"
+WEB_ZIP_NAME="IndianBusSimulatorOnline-v3-web.zip"
+RELEASE_TAG="${IBS_RELEASE_TAG:-v3.0.0}"
 NTFY_TOPIC="${IBS_NTFY_TOPIC:-ibs-colab-7f3a9c2e}"
 BUILD_TOOLS_VERSION="${IBS_BUILD_TOOLS:-36.1.0}"
 ANDROID_PLATFORM="android-36"
@@ -189,6 +190,23 @@ run_tests() {
   grep -q "IBS_TEST_ALL_PASSED" /content/ibs-test.log || fail "Automated test suite failed"
 }
 
+run_web_export_and_qa() {
+  section "Web export + Automated Browser QA (Playwright Chromium)"
+  mkdir -p "$REPO_DIR/build/web"
+  rm -rf "$REPO_DIR/build/web/"*
+  timeout "${IBS_WEB_EXPORT_TIMEOUT:-420}" "$GODOT_BIN" --headless --path "$REPO_DIR" --export-release "Web" "$REPO_DIR/build/web/index.html" 2>&1 | tee /content/ibs-web-export.log
+  [ -f "$REPO_DIR/build/web/index.html" ] || fail "Web index.html missing after export"
+  (cd "$REPO_DIR/build/web" && zip -q -r "$REPO_DIR/build/${WEB_ZIP_NAME}" .)
+  du -sh "$REPO_DIR/build/web" "$REPO_DIR/build/${WEB_ZIP_NAME}" || true
+  if [ "${IBS_SKIP_WEB_QA:-0}" != "1" ]; then
+    python3 -c "import playwright" 2>/dev/null || pip install -q playwright
+    python3 -m playwright install chromium >/dev/null 2>&1 || true
+    python3 -m playwright install-deps chromium >/dev/null 2>&1 || true
+    IBS_REPO_DIR="$REPO_DIR" python3 "$REPO_DIR/colab/web_qa_playwright.py" 2>&1 | tee /content/ibs-web-qa.log || true
+    notify "IBS v3 WEB QA" "$(tail -n 6 /content/ibs-web-qa.log | tr '\n' ' ' | cut -c1-400)"
+  fi
+}
+
 run_export() {
   section "Android APK export (release)"
   mkdir -p "$REPO_DIR/build"
@@ -315,13 +333,15 @@ main() {
     run_tests
   fi
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "export" ]; then
-    notify "IBS v2" "Phase: exporting signed Android APK"
+    notify "IBS v3" "Phase: exporting Web build + browser QA"
+    run_web_export_and_qa
+    notify "IBS v3" "Phase: exporting signed Android APK"
     run_import
     run_export
     publish_artifact
   fi
   section "DONE (${ACTION})"
-  notify "IBS v2 PIPELINE DONE" "action=${ACTION} status=success"
+  notify "IBS v3 PIPELINE DONE" "action=${ACTION} status=success"
   publish_log "action=${ACTION} status=success"
 }
 

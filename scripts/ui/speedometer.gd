@@ -14,6 +14,10 @@ var hazard := false
 var door_open := false
 var lights_on := false
 var handbrake := false
+var engine_on := true
+var fuel_pct := 100.0
+var is_electric := false
+var condition_pct := 100.0
 var _font_big: Font
 var _font_semi: Font
 var _font_reg: Font
@@ -124,6 +128,17 @@ func _draw() -> void:
 		draw_string(_font_semi, Vector2(w - 42, h * 0.34), "LIGHT", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.5, 0.82, 1.0, 0.95))
 	if handbrake:
 		draw_string(_font_semi, Vector2(w * 0.5 - 14, h - 30), "P", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.45, 0.35, 0.95))
+	# Fuel / Battery micro-bar + Engine ON/OFF + Condition %
+	var fuel_frac := clampf(fuel_pct / 100.0, 0.0, 1.0)
+	var fcol := Color(0.22, 0.85, 0.58, 0.95) if fuel_frac > 0.25 else Color(0.98, 0.35, 0.32, 0.95)
+	draw_style_box(UIFactory.stylebox(Color(1, 1, 1, 0.1), 3, Color(0, 0, 0, 0), 0, 0, 2), Rect2(22, h - 36, 62, 5))
+	draw_style_box(UIFactory.stylebox(fcol, 3, Color(0, 0, 0, 0), 0, 0, 2), Rect2(22, h - 36, 62.0 * fuel_frac, 5))
+	draw_string(_font_reg, Vector2(22, h - 41), ("BAT " if is_electric else "FUEL ") + "%d%%" % int(round(fuel_pct)), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, fcol)
+	var eng_col := Color(0.28, 0.95, 0.62, 0.95) if engine_on else Color(0.98, 0.38, 0.32, 0.95)
+	draw_string(_font_semi, Vector2(w - 64, h - 40), "ENG" if engine_on else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, eng_col)
+	if condition_pct < 99.0:
+		var ccol := Color(0.98, 0.72, 0.24, 0.95) if condition_pct > 55.0 else Color(0.98, 0.35, 0.32, 0.95)
+		draw_string(_font_reg, Vector2(w - 92, h - 29), "HP %d%%" % int(round(condition_pct)), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, ccol)
 
 func _draw_arrow(p: Vector2, dir: float, col: Color) -> void:
 	var pts := PackedVector2Array([p + Vector2(-8.0 * dir, -6), p + Vector2(8.0 * dir, 0), p + Vector2(-8.0 * dir, 6), p + Vector2(-3.0 * dir, 0)])

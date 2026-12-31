@@ -15,6 +15,12 @@ var _beep: AudioStreamPlayer
 var _road: AudioStreamPlayer
 var _wind: AudioStreamPlayer
 var _rain: AudioStreamPlayer
+var _turbo: AudioStreamPlayer
+var _start_sfx: AudioStreamPlayer
+var _stop_sfx: AudioStreamPlayer
+var _wiper_sfx: AudioStreamPlayer
+var _announce_sfx: AudioStreamPlayer
+var _wiper_timer := 0.0
 var _rain_kind := ""
 var _was_braking := false
 var _was_gear := 1
@@ -37,11 +43,19 @@ func setup(p_bus: BusController) -> void:
 	_road = _make("road", "SFX", true)
 	_wind = _make("wind", "SFX", true)
 	_rain = _make("rain", "SFX", true)
+	_turbo = _make("turbo_whine", "Engine", true)
+	_start_sfx = _make("engine_start", "SFX", false)
+	_stop_sfx = _make("engine_stop", "SFX", false)
+	_wiper_sfx = _make("wiper_swish", "SFX", false)
+	_announce_sfx = _make("stop_announce", "SFX", false)
 	_set_stream_for_bus()
 	_engine.play()
 	_road.play()
 	_wind.play()
 	_rain.play()
+	if _turbo != null and _turbo.stream != null:
+		_turbo.play()
+		_turbo.volume_db = -60.0
 	_engine.volume_db = -40.0
 	_road.volume_db = -40.0
 	_wind.volume_db = -40.0
@@ -50,7 +64,19 @@ func setup(p_bus: BusController) -> void:
 	bus.door_changed.connect(_on_door_changed)
 	bus.gear_changed.connect(_on_gear_changed)
 	bus.collision_occurred.connect(_on_collision)
+	if bus.has_signal("engine_toggled"):
+		bus.engine_toggled.connect(_on_engine_toggled)
 	_horn.finished.connect(_on_horn_finished)
+
+func _on_engine_toggled(on: bool) -> void:
+	if _paused:
+		return
+	_play_sfx(_start_sfx if on else _stop_sfx, -6.0, 1.0)
+
+func play_stop_announcement() -> void:
+	if _paused or _announce_sfx == null:
+		return
+	_play_sfx(_announce_sfx, -5.0, 1.0)
 
 func _make(stream_name: String, bus_name: String, looping: bool) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
@@ -156,9 +182,24 @@ func _process(delta: float) -> void:
 	var eng_db: float = -21.0 + bus.throttle_smooth * 10.0 + rpm_frac * 5.0
 	if electric:
 		eng_db -= 4.0
-	if absf(bus.speed) < 0.05 and bus.throttle_smooth < 0.03 and not bus.is_braking():
+	if not bus.engine_on:
+		eng_db = -60.0
+	elif absf(bus.speed) < 0.05 and bus.throttle_smooth < 0.03 and not bus.is_braking():
 		eng_db -= 3.0
-	_engine.volume_db = clampf(eng_db, -30.0, -3.0)
+	_engine.volume_db = clampf(eng_db, -60.0, -3.0)
+	if _turbo != null:
+		if not electric and bus.engine_on and rpm_frac > 0.58 and bus.throttle_smooth > 0.25:
+			_turbo.volume_db = lerpf(-38.0, -19.0, clampf((rpm_frac - 0.58) / 0.42, 0.0, 1.0))
+			_turbo.pitch_scale = 0.78 + rpm_frac * 0.68
+		else:
+			_turbo.volume_db = -60.0
+	if bus.wipers_on:
+		_wiper_timer += delta
+		if _wiper_timer >= 0.72:
+			_wiper_timer = 0.0
+			_play_sfx(_wiper_sfx, -20.0, randf_range(0.95, 1.05))
+	else:
+		_wiper_timer = 0.5
 	# Road & wind loops
 	_road.volume_db = lerpf(-42.0, -8.0, spd_frac) if bus.surface_on_road else lerpf(-34.0, -5.0, spd_frac)
 	_road.pitch_scale = 0.75 + spd_frac * 0.7

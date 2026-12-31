@@ -11,6 +11,8 @@ signal horn_changed(down: bool)
 signal door_changed(open: bool)
 signal indicator_changed()
 signal impact_feedback(strength: float)
+signal engine_toggled(on: bool)
+signal refueled(litres: float)
 
 const CAR_LAYER := 4
 const WORLD_MASK := 3
@@ -93,6 +95,22 @@ var hazard_on := false
 var wipers_on := false
 var blink_timer := 0.0
 var blink_phase := false
+var engine_on := true
+var fuel := 100.0
+var condition := 100.0
+var _refuel_cd := 0.0
+
+func toggle_engine() -> bool:
+	engine_on = not engine_on
+	if not engine_on:
+		throttle_input = 0.0
+		throttle_smooth = 0.0
+	engine_toggled.emit(engine_on)
+	return engine_on
+
+func refuel(amount: float = 100.0) -> void:
+	fuel = clampf(fuel + amount, 0.0, 100.0)
+	refueled.emit(amount)
 
 # Visual dynamics
 var roll_smooth := 0.0
@@ -514,13 +532,24 @@ func _physics_process(delta: float) -> void:
 
 	# --- Drive force --------------------------------------------------------
 	var drive_dir: float = -1.0 if gear == -1 else 1.0
-	var throttle_eff: float = throttle_smooth
+	var throttle_eff: float = throttle_smooth if (engine_on and fuel > 0.1) else 0.0
 	if abs_spd >= top_speed_ms * 0.985 and drive_dir * spd >= 0.0:
 		throttle_eff = 0.0
 	if shift_timer > 0.0:
 		throttle_eff = 0.0
 	if gear == -1 and spd > 1.0:
 		throttle_eff = 0.0
+	# Realistic gradual fuel / battery consumption based on throttle & engine load
+	if engine_on and fuel > 0.0:
+		var burn: float = (0.004 + throttle_eff * 0.038) * (0.65 if engine_type == "electric" else 1.0)
+		fuel = maxf(0.0, fuel - burn * dt)
+	_refuel_cd = maxf(0.0, _refuel_cd - dt)
+	if abs_spd < 1.2 and fuel < 99.5 and _refuel_cd <= 0.0:
+		for fs in WorldData.FUEL_STATIONS:
+			if global_position.distance_to(fs["pos"]) <= float(fs.get("radius", 13.0)):
+				_refuel_cd = 1.0
+				refuel(15.0)
+				break
 	var torque: float = max_torque * _torque_factor(engine_rpm)
 	var total_ratio: float = current_gear_ratio() * final_drive
 	if gear == -1:
@@ -594,6 +623,7 @@ func _physics_process(delta: float) -> void:
 		if into > 1.2 and collision_cooldown <= 0.0:
 			collision_cooldown = 0.55
 			collision_count += 1
+			condition = maxf(10.0, condition - clampf(into * 0.85, 0.8, 7.5))
 			speed *= 0.45
 			velocity.x = post_fwd.x * speed
 			velocity.z = post_fwd.z * speed

@@ -13,7 +13,7 @@ const DEFAULTS := {
 	"bloom": true, "reflections": true, "volumetric_mist": true,
 	"dynamic_cycle": false, "target_fps": 60,
 	"show_touch": true, "touch_scale": 1.0, "touch_opacity": 0.86, "steer_on_left": true,
-	"steer_sensitivity": 1.0, "gear_mode_default": "vehicle", "camera_mode": 0,
+	"steer_mode": "wheel", "steer_sensitivity": 1.0, "gear_mode_default": "vehicle", "camera_mode": 0,
 	"rain_budget": 1.0, "last_server": "", "last_port": 7777,
 }
 const QUALITY_ORDER := ["low", "medium", "high", "ultra"]

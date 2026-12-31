@@ -3,7 +3,7 @@ extends Node
 ## and input map registration. Pure data + helper functions, no scene dependencies.
 
 const GAME_TITLE := "INDIAN BUS SIMULATOR ONLINE"
-const GAME_VERSION := "2.0.0"
+const GAME_VERSION := "3.0.0"
 const BUS_ORDER: Array[String] = ["ordinary", "mini", "deluxe", "school", "ac_seater", "sleeper", "electric", "volvo"]
 const PART_ORDER: Array[String] = ["engine", "brakes", "suspension"]
 const MAX_UPGRADE_LEVEL := 3
@@ -12,14 +12,17 @@ const DEFAULT_PORT := 7777
 
 const WEATHERS := {
 	"sunny": {"name": "Sunny", "hindi": "धूप", "grip": 1.0, "fog": 0.0015, "rain": 0.0, "sun": 1.15, "desc": "Clear skies, ideal for highway cruising."},
+	"cloudy": {"name": "Cloudy", "hindi": "बादल", "grip": 0.96, "fog": 0.0032, "rain": 0.0, "sun": 0.78, "desc": "Overcast skies, soft ambient light and cooler air."},
 	"rain": {"name": "Rain", "hindi": "बारिश", "grip": 0.78, "fog": 0.007, "rain": 0.55, "sun": 0.65, "desc": "Wet roads, longer braking distance. Wipers on."},
 	"heavy_rain": {"name": "Heavy Rain", "hindi": "भारी बारिश", "grip": 0.62, "fog": 0.014, "rain": 1.0, "sun": 0.45, "desc": "Monsoon downpour. Reduce speed and keep distance."},
 	"fog": {"name": "Fog", "hindi": "कोहरा", "grip": 0.86, "fog": 0.055, "rain": 0.0, "sun": 0.55, "desc": "Thick winter fog. Use headlights and crawl carefully."},
 }
 
 const TIMES := {
+	"sunrise": {"name": "Sunrise", "hindi": "सूर्योदय", "hour": 6.2},
 	"morning": {"name": "Morning", "hindi": "सुबह", "hour": 7.5},
 	"noon": {"name": "Afternoon", "hindi": "दोपहर", "hour": 13.0},
+	"evening": {"name": "Evening", "hindi": "संध्या", "hour": 16.5},
 	"sunset": {"name": "Sunset", "hindi": "शाम", "hour": 17.6},
 	"night": {"name": "Night", "hindi": "रात", "hour": 21.5},
 }
@@ -267,6 +270,7 @@ func _setup_input_map() -> void:
 		"hazard_lights": [KEY_Y],
 		"camera_next": [KEY_V],
 		"wipers": [KEY_P],
+		"ignition": [KEY_I],
 		"chat": [KEY_ENTER],
 		"pause_game": [KEY_ESCAPE],
 	}

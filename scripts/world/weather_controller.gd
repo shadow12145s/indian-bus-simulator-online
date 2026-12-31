@@ -11,12 +11,15 @@ const SUN_SUNSET := Color("#FF8A4C")
 const SUN_NIGHT := Color("#8FA7D9")
 
 const SKY := {
+	"sunrise": {"top": Color("#2E4A8A"), "horizon": Color("#FFB07C"), "ground": Color("#4A443C")},
 	"morning": {"top": Color("#3B79C9"), "horizon": Color("#F3D6B0"), "ground": Color("#5A6B4A")},
 	"noon": {"top": Color("#2A6AC6"), "horizon": Color("#BFD9F2"), "ground": Color("#3E5B45")},
+	"evening": {"top": Color("#355296"), "horizon": Color("#F2C299"), "ground": Color("#4C5044")},
 	"sunset": {"top": Color("#3A3C86"), "horizon": Color("#FF9B58"), "ground": Color("#4A3A3A")},
 	"night": {"top": Color("#050A18"), "horizon": Color("#12203A"), "ground": Color("#070B12")},
 }
 const STORM_SKY := {
+	"cloudy": {"top": Color("#64748B"), "horizon": Color("#B8C4D0"), "ground": Color("#475148")},
 	"rain": {"top": Color("#4E5A66"), "horizon": Color("#97A2AC"), "ground": Color("#3A4248")},
 	"heavy_rain": {"top": Color("#2C343D"), "horizon": Color("#6B7681"), "ground": Color("#262C32")},
 	"fog": {"top": Color("#B9BEC2"), "horizon": Color("#D9DDE0"), "ground": Color("#9DA2A6")},
@@ -276,7 +279,7 @@ func _process(delta: float) -> void:
 		_cycle_timer += delta
 		if _cycle_timer >= 90.0:
 			_cycle_timer = 0.0
-			var order := ["morning", "noon", "sunset", "night"]
+			var order := ["sunrise", "morning", "noon", "evening", "sunset", "night"]
 			var idx := order.find(time_id)
 			set_weather(weather_id, order[(idx + 1) % order.size()], false)
 	# Move the rain & ground-splash volumes with the camera/bus

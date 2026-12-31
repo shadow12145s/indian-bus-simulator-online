@@ -344,6 +344,54 @@ func _noise_loop(seed_val: int, duration: float, gain: float, smoothing: float, 
 		s[i] = s[i] * a + s[n - fade + i] * (1.0 - a)
 	return _wav(s, true)
 
+func _engine_start() -> AudioStreamWAV:
+	var n := int(RATE * 0.95)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in range(n):
+		var t := float(i) / RATE
+		var crank_hz := lerpf(16.0, 58.0, clampf(t / 0.72, 0.0, 1.0))
+		var pulse := 0.5 + 0.5 * sin(TAU * 9.5 * t)
+		var env := minf(1.0, t / 0.04) * minf(1.0, (0.95 - t) / 0.18)
+		s[i] = (0.48 * sin(TAU * crank_hz * t) + 0.25 * sin(TAU * crank_hz * 2.0 * t)) * (0.45 + 0.55 * pulse) * env * 0.72
+	return _wav(s, false)
+
+func _engine_stop() -> AudioStreamWAV:
+	var n := int(RATE * 0.65)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in range(n):
+		var t := float(i) / RATE
+		var hz := lerpf(46.0, 10.0, t / 0.65)
+		var env := exp(-t * 4.2)
+		s[i] = (0.5 * sin(TAU * hz * t) + 0.24 * sin(TAU * hz * 2.0 * t)) * env * 0.68
+	return _wav(s, false)
+
+func _stop_announce() -> AudioStreamWAV:
+	var n := int(RATE * 0.9)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var notes := [587.33, 739.99, 880.0]
+	for i in range(n):
+		var t := float(i) / RATE
+		var v := 0.0
+		for k in range(notes.size()):
+			var st := float(k) * 0.18
+			if t >= st:
+				var lt := t - st
+				v += sin(TAU * float(notes[k]) * lt) * exp(-lt * 5.2) * 0.36
+		s[i] = v
+	return _wav(s, false)
+
+func _turbo_whine() -> AudioStreamWAV:
+	var n := RATE
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in range(n):
+		var t := float(i) / RATE
+		s[i] = (0.35 * sin(TAU * 1650.0 * t) + 0.15 * sin(TAU * 3300.0 * t)) * 0.22
+	return _wav(s, true)
+
 func build_streams() -> void:
 	if _built:
 		return
@@ -364,6 +412,11 @@ func build_streams() -> void:
 	streams["rain_heavy"] = _noise_loop(1702, 2.0, 0.38, 0.62, 78.0)
 	streams["wind"] = _noise_loop(3303, 2.0, 0.16, 0.06)
 	streams["road"] = _noise_loop(5104, 2.0, 0.2, 0.12, 52.0)
+	streams["engine_start"] = _engine_start()
+	streams["engine_stop"] = _engine_stop()
+	streams["wiper_swish"] = _noise_burst(881, 0.24, 0.34, 0.22, 10.0)
+	streams["stop_announce"] = _stop_announce()
+	streams["turbo_whine"] = _turbo_whine()
 	# Upgrade any stream automatically when the Colab-baked 44.1 kHz WAV pack is present.
 	var overrides := {
 		"engine_diesel": "engine_diesel_hd.wav",

@@ -16,6 +16,7 @@ const KEY_HELP := [
 	["T", "Indicator: left / right / off"],
 	["Y", "Hazard lights"],
 	["P", "Wipers"],
+	["I", "Start / stop engine (ignition)"],
 	["V", "Next camera"],
 	["H", "Horn (hold)"],
 	["Enter", "Open chat (online)"],
@@ -81,6 +82,7 @@ func _fill() -> void:
 	_slider(lv, "Control size", "touch_scale", 0.75, 1.3, 0.05, "pct")
 	_slider(lv, "Control opacity", "touch_opacity", 0.4, 1.0, 0.05, "pct")
 	_check(lv, "Steering wheel on the left", "steer_on_left", "Off: steering wheel on the right, pedals on the left.")
+	_option(lv, "Steering control style", "steer_mode", ["Steering Wheel", "Left / Right Buttons"], ["wheel", "buttons"], "Choose drag steering wheel or tap left/right buttons.")
 	_slider(lv, "Steering sensitivity", "steer_sensitivity", 0.6, 1.4, 0.05, "x")
 	lv.add_child(UIFactory.divider())
 	lv.add_child(MenuKit.section("KEYBOARD CONTROLS"))
@@ -118,7 +120,7 @@ func _fill() -> void:
 	_check(rv, "Show FPS counter", "show_fps", "")
 	rv.add_child(UIFactory.divider())
 	rv.add_child(MenuKit.section("DEFAULT GAME CAMERA"))
-	_option(rv, "Starting camera", "camera_mode", BusCamera.MODE_NAMES, [0, 1, 2, 3, 4], "Chase, Cockpit, Front, Passenger and Cinematic. Cycle in-game with the CAM button or V.")
+	_option(rv, "Starting camera", "camera_mode", BusCamera.MODE_NAMES, [0, 1, 2, 3, 4, 5], "Chase, Cockpit, Driver Seat, Front, Passenger and Cinematic. Cycle in-game with the CAM button or V.")
 	rv.add_child(UIFactory.divider())
 	rv.add_child(MenuKit.section("ABOUT"))
 	rv.add_child(MenuKit.kv("Game", "%s  v%s" % [GameData.GAME_TITLE.capitalize(), GameData.GAME_VERSION]))

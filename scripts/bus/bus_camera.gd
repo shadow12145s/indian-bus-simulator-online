@@ -3,7 +3,7 @@ extends Camera3D
 ## Five game cameras: chase, cockpit, front, passenger, cinematic orbit.
 ## Includes smoothing and collision/brake camera shake.
 
-const MODE_NAMES: Array[String] = ["Chase", "Cockpit", "Front", "Passenger", "Cinematic"]
+const MODE_NAMES: Array[String] = ["Chase", "Cockpit", "Driver Seat", "Front", "Passenger", "Cinematic"]
 
 var target: BusController
 var mode_index := 0
@@ -83,6 +83,17 @@ func _apply_cockpit() -> void:
 	rotate_object_local(Vector3.RIGHT, 0.045)
 	fov = 74.0
 
+func _apply_driver_seat() -> void:
+	var m := target.model
+	var local := Vector3(0.66, 2.42, -target.body_length * 0.5 + 1.38)
+	if m != null:
+		local = m.get_cockpit_camera_local() + Vector3(0.02, -0.14, 0.28)
+		global_transform = m.global_transform * Transform3D(Basis.IDENTITY, local)
+	else:
+		global_transform = target.global_transform * Transform3D(Basis.IDENTITY, local)
+	rotate_object_local(Vector3.RIGHT, 0.025)
+	fov = 76.0
+
 func _apply_front() -> void:
 	var t := target.global_transform
 	var local := Vector3(0.0, target.body_height + 0.42, -target.body_length * 0.5 + 0.25)
@@ -121,8 +132,10 @@ func _process(delta: float) -> void:
 		1:
 			_apply_cockpit()
 		2:
-			_apply_front()
+			_apply_driver_seat()
 		3:
+			_apply_front()
+		4:
 			_apply_passenger()
 		_:
 			_apply_cinematic(delta)
