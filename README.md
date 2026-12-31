@@ -8,25 +8,28 @@ A complete, playable 3D Indian bus simulator for Android built with **Godot 4.8-
 
 ## 📦 Release
 
-**v1.0.0** — [GitHub Release](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v1.0.0)
+**v2.0.0 (T4 GPU HD Edition)** — [GitHub Release](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v2.0.0)
 
-- APK: [IndianBusSimulatorOnline.apk](https://github.com/shadow12145s/indian-bus-simulator-online/releases/download/v1.0.0/IndianBusSimulatorOnline.apk) (51 M)
-- Package: `com.bharatbussim.online`
-- Architectures: arm64-v8a + armeabi-v7a
-- minSdk/targetSdk: 36
-- SHA256: `58e0962f5e695a0b2884d32d4b2ed5ce3f07ec627b077dc63e50498391e1c2a8`
+- APK: [IndianBusSimulatorOnline-v2.apk](https://github.com/shadow12145s/indian-bus-simulator-online/releases/download/v2.0.0/IndianBusSimulatorOnline-v2.apk) (606 MB / 635,349,140 bytes)
+- Package: `com.bharatbussim.online` · `versionCode=2` · `versionName=2.0.0`
+- Architectures: arm64-v8a + armeabi-v7a · `minSdk=24` · `targetSdk=36`
+- SHA256: `56ed8b87bd3fd04e894bd927b1fec42b597b3c042d6759687aa91fee60635e66`
+- Colab GPU: **NVIDIA Tesla T4 (15360 MiB)**
+- Tests: **206/206 passed** (`IBS_TEST_ALL_PASSED`)
+
+Previous release: **v1.0.0** (51 M procedural baseline) — [GitHub Release](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v1.0.0)
 
 ---
 
 ## ✅ What is implemented and tested
 
-The full automated test suite (190 checks, 0 failures) runs headless on Godot 4.8 and covers:
+The full automated test suite (206 checks, 0 failures) runs headless on Godot 4.8 and covers:
 
 | Area | What is verified |
 |------|------------------|
-| **Data** | 8 bus models, 5 career routes, 5 world stops, money formatting, XP/leveling, upgrade stats, text sanitisation, 4 weathers × 4 times |
+| **Data** | 8 bus models, 8 career routes, 8 world stops, 5 custom GLSL shaders, `AssetBank` loader, money formatting, XP/leveling, upgrade stats, text sanitisation, 4 weathers × 4 times |
 | **Save + economy** | Profile defaults, bus purchase, upgrades, customisation (paint/plate/horn), driver hire/fire/income, route rewards and XP |
-| **Settings** | Quality presets (low/medium/high), traffic count, rain budget, render scale clamping, save/load |
+| **Settings** | Quality presets (low/medium/high/ultra), 4K shadow atlas on Ultra, traffic count, rain budget, render scale clamping, save/load |
 | **Network rules** | State packet validation (speed hack, teleport, out-of-bounds, NaN), pickup authorisation (doors, speed, stop-on-route, distance), fare capping, perfect-stop bonus cap, room codes, chat profanity/link/flood filtering |
 | **Bus physics** | Acceleration, braking, steering, manual + automatic gearbox, reverse, collision shape on ground, accessory network flags, remote state interpolation |
 | **Menus** | All 7 screens build (home, play, online, garage, buses, settings, profile), bus preview swap on showroom |
