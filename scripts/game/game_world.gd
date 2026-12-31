@@ -93,7 +93,7 @@ func _build_world() -> void:
 func _local_bus_id() -> String:
 	var fallback := SaveManager.selected_bus_id()
 	if is_online:
-		var me := NetworkManager.my_player_id
+		var me: int = int(NetworkManager.my_player_id)
 		for p in NetworkManager.room_info.get("players", []):
 			if int(p.get("id", -1)) == me:
 				var bid := str(p.get("bus_id", fallback))
@@ -403,7 +403,7 @@ func _wire_online() -> void:
 	NetworkManager.disconnected_from_server.connect(_on_disconnected)
 
 func _sync_remote_players() -> void:
-	var me := NetworkManager.my_player_id
+	var me: int = int(NetworkManager.my_player_id)
 	for uid in remote_buses.keys():
 		_remove_remote(uid)
 	for p in NetworkManager.room_info.get("players", []):

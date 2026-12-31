@@ -54,7 +54,6 @@ var _ping_timer: float = 0.0
 
 # Server state
 var _is_server: bool = false
-var _server_port: int = 7777
 var _rooms: Dictionary = {}
 var _peers: Dictionary = {}          # peer_id -> {uid, room, name, token, chat_times, last_state_time, ...}
 var _tokens: Dictionary = {}         # reconnect token -> {uid, room, player, expires}
@@ -203,7 +202,7 @@ func start_server(port: int = GameData.DEFAULT_PORT) -> bool:
 		return false
 	multiplayer.multiplayer_peer = peer
 	_is_server = true
-	_server_port = port
+	server_port = port
 	mode = Mode.OFFLINE
 	_reconnect_attempts = 0
 	return true
@@ -217,9 +216,6 @@ func stop_server() -> void:
 	_rooms.clear()
 	_peers.clear()
 	_tokens.clear()
-
-func server_port() -> int:
-	return _server_port
 
 func room_count() -> int:
 	return _rooms.size()

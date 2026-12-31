@@ -159,7 +159,7 @@ static func sanitize_chat(raw: String) -> String:
 		var idx2 := lower.find(w)
 		var guard := 0
 		while idx2 != -1 and guard < 12:
-			var masked := w.substr(0, 1)
+			var masked: String = w.substr(0, 1)
 			for k in range(w.length() - 1):
 				masked += "*"
 			s = s.substr(0, idx2) + masked + s.substr(idx2 + w.length())

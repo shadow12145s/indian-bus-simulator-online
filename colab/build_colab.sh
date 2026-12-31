@@ -175,18 +175,30 @@ start_log_relay() {
   [ "${IBS_RELAY:-1}" = "1" ] || return 0
   local log_file="${IBS_BUILD_LOG:-/content/ibs-build.log}"
   : > "$log_file" 2>/dev/null || true
-  (
-    local offset=0 size=0 chunk=""
-    while true; do
-      sleep 12
-      size=$(stat -c %s "$log_file" 2>/dev/null || echo 0)
-      if [ "$size" -gt "$offset" ]; then
-        chunk=$(tail -c +$((offset + 1)) "$log_file" | head -c 3200 | sed 's/\x1b\[[0-9;]*m//g')
-        offset=$size
-        curl -fsS --max-time 10 -X POST -H "Title: IBS live $(date -u +%T)" -d "$chunk" "$NTFY_URL" >/dev/null 2>&1 || true
-      fi
-    done
-  ) &
+  python3 - "$log_file" "$NTFY_URL" <<'PY' &
+import os, re, sys, time, urllib.request
+path, url = sys.argv[1], sys.argv[2]
+ansi = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
+offset = 0
+while True:
+    time.sleep(5)
+    try:
+        size = os.path.getsize(path)
+        if size <= offset:
+            continue
+        with open(path, 'rb') as f:
+            f.seek(offset)
+            data = f.read(3200)
+        offset += len(data)
+        text = ansi.sub('', data.decode('utf-8', 'replace'))
+        req = urllib.request.Request(url, data=text.encode(), headers={'Title': 'IBS live ' + time.strftime('%H:%M:%S', time.gmtime())}, method='POST')
+        try:
+            urllib.request.urlopen(req, timeout=10).read()
+        except Exception:
+            pass
+    except Exception:
+        pass
+PY
   RELAY_PID=$!
   trap 'kill "$RELAY_PID" 2>/dev/null || true' EXIT
 }
