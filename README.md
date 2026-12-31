@@ -8,16 +8,17 @@ A complete, playable 3D Indian bus simulator for Android built with **Godot 4.8-
 
 ## 📦 Release
 
-**v2.0.0 (T4 GPU HD Edition)** — [GitHub Release](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v2.0.0)
+**v3.0.0 (Complete Simulation + Web QA)** — [GitHub Release](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v3.0.0)
 
-- APK: [IndianBusSimulatorOnline-v2.apk](https://github.com/shadow12145s/indian-bus-simulator-online/releases/download/v2.0.0/IndianBusSimulatorOnline-v2.apk) (606 MB / 635,349,140 bytes)
-- Package: `com.bharatbussim.online` · `versionCode=2` · `versionName=2.0.0`
-- Architectures: arm64-v8a + armeabi-v7a · `minSdk=24` · `targetSdk=36`
-- SHA256: `56ed8b87bd3fd04e894bd927b1fec42b597b3c042d6759687aa91fee60635e66`
-- Colab GPU: **NVIDIA Tesla T4 (15360 MiB)**
-- Tests: **206/206 passed** (`IBS_TEST_ALL_PASSED`)
+- Android APK: [IndianBusSimulatorOnline-v3.apk](https://github.com/shadow12145s/indian-bus-simulator-online/releases/download/v3.0.0/IndianBusSimulatorOnline-v3.apk) (607 MB / 636,018,126 bytes)
+- Web Build: [IndianBusSimulatorOnline-v3-web.zip](https://github.com/shadow12145s/indian-bus-simulator-online/releases/download/v3.0.0/IndianBusSimulatorOnline-v3-web.zip) (11 MB zipped / 33 MB unzipped)
+- QA Report: [web_qa_report.json](https://github.com/shadow12145s/indian-bus-simulator-online/releases/download/v3.0.0/web_qa_report.json) (`0` console errors, `0` page errors, `0` failed requests)
+- Package: `com.bharatbussim.online` · `versionCode=3` · `versionName=3.0.0` · `minSdk=24` · `targetSdk=36`
+- APK SHA256: `fd5a5ca2514bb96f41d5bc3b7803002109b73c090b6a2bec9aed106ff1d95a1d`
+- Colab GPU: **NVIDIA Tesla T4 (15360 MiB)** · Tests: **216/216 passed** (`IBS_TEST_ALL_PASSED`)
+- Reports: [`docs/BUG_REPORT.md`](docs/BUG_REPORT.md) · [`docs/PERFORMANCE_REPORT.md`](docs/PERFORMANCE_REPORT.md) · [`docs/AUDIO_GRAPHICS_VERIFICATION.md`](docs/AUDIO_GRAPHICS_VERIFICATION.md)
 
-Previous release: **v1.0.0** (51 M procedural baseline) — [GitHub Release](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v1.0.0)
+Previous releases: [v2.0.0](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v2.0.0) · [v1.0.0](https://github.com/shadow12145s/indian-bus-simulator-online/releases/tag/v1.0.0)
 
 ---
 

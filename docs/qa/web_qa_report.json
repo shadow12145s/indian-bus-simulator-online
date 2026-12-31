@@ -1,0 +1,50 @@
+{
+  "url": "http://127.0.0.1:8091/index.html",
+  "load_seconds": 96.13,
+  "canvas": {
+    "found": true,
+    "width": 1280,
+    "height": 720
+  },
+  "canvas_nonzero": true,
+  "console_log_count": 7,
+  "console_errors": [],
+  "page_errors": [],
+  "failed_requests": [],
+  "screenshots": [
+    "qa_01_loading.png",
+    "qa_02_menu.png",
+    "qa_03_interactive.png"
+  ],
+  "status": "pass",
+  "sample_logs": [
+    {
+      "type": "log",
+      "text": "Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org"
+    },
+    {
+      "type": "log",
+      "text": "OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL"
+    },
+    {
+      "type": "log",
+      "text": "Build configuration: Emscripten 6.0.12, single-threaded, no GDExtension support."
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x2d04028dc200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x2d04028dc200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x2d04028dc200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x2d04028dc200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    }
+  ]
+}
