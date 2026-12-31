@@ -14,6 +14,8 @@ ACTION="${IBS_ACTION:-full}"          # full | test | export | setup
 PUBLISH="${IBS_PUBLISH:-1}"
 APK_NAME="IndianBusSimulatorOnline.apk"
 NTFY_TOPIC="${IBS_NTFY_TOPIC:-ibs-colab-7f3a9c2e}"
+BUILD_TOOLS_VERSION="${IBS_BUILD_TOOLS:-36.1.0}"
+ANDROID_PLATFORM="android-36"
 NTFY_URL="https://ntfy.sh/${NTFY_TOPIC}"
 
 section() { printf '\n\033[1;36m==== %s ====\033[0m\n' "$*"; }
@@ -114,9 +116,9 @@ setup_android() {
     mv "$CACHE_DIR/cmdtools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
   fi
   export PATH="$JAVA_HOME/bin:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
-  if [ ! -d "$ANDROID_SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$ANDROID_SDK_ROOT/platforms/android-36" ]; then
+  if [ ! -d "$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION" ] || [ ! -d "$ANDROID_SDK_ROOT/platforms/$ANDROID_PLATFORM" ]; then
     yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true
-    sdkmanager --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+    sdkmanager --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;$ANDROID_PLATFORM" "build-tools;$BUILD_TOOLS_VERSION" >/dev/null
     yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true
   fi
   java -version 2>&1 | sed -n '1p' || true
@@ -294,11 +296,14 @@ run_export() {
   local rc=${PIPESTATUS[0]}
   [ "$rc" -eq 0 ] || fail "Android export failed (exit $rc)"
   [ -f "/content/$APK_NAME" ] || fail "APK was not produced"
-  "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt2" dump badging "/content/$APK_NAME" > /content/ibs-badging.txt 2>&1 || true
+  local bt
+  bt="$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)"
+  echo "Using Android build-tools: $bt"
+  "$bt/aapt2" dump badging "/content/$APK_NAME" > /content/ibs-badging.txt 2>&1 || true
   grep -E '^(package|application-label|sdkVersion|targetSdkVersion|native-code)' /content/ibs-badging.txt || true
-  "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose "/content/$APK_NAME" > /content/ibs-apksigner.txt 2>&1 || true
+  "$bt/apksigner" verify --verbose "/content/$APK_NAME" > /content/ibs-apksigner.txt 2>&1 || true
   grep -E 'Verifies|Verified using' /content/ibs-apksigner.txt || true
-  "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "/content/$APK_NAME" > /content/ibs-zipalign.txt 2>&1 || true
+  "$bt/zipalign" -c -P 16 -v 4 "/content/$APK_NAME" > /content/ibs-zipalign.txt 2>&1 || true
   grep -E 'Verification (succeeded|FAILED)' /content/ibs-zipalign.txt || true
   sha256sum "/content/$APK_NAME"
   ls -lh "/content/$APK_NAME"
