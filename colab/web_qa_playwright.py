@@ -79,7 +79,7 @@ def main() -> int:
 
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             time.sleep(3.0)
-            page.screenshot(path=str(QA_DIR / "qa_01_loading.png"))
+            page.screenshot(path=str(QA_DIR / "qa_01_loading.png"), timeout=60000, animations="disabled")
 
             # Wait for Godot WASM + WebGL canvas to initialize
             canvas_info = {"found": False, "width": 0, "height": 0}
@@ -99,7 +99,7 @@ def main() -> int:
                 time.sleep(1.0)
 
             time.sleep(12.0)
-            page.screenshot(path=str(QA_DIR / "qa_02_menu.png"))
+            page.screenshot(path=str(QA_DIR / "qa_02_menu.png"), timeout=60000, animations="disabled")
 
             # Check canvas rendered non-blank pixels
             non_blank = False
@@ -117,7 +117,7 @@ def main() -> int:
                 time.sleep(2.5)
             except Exception:
                 pass
-            page.screenshot(path=str(QA_DIR / "qa_03_interactive.png"))
+            page.screenshot(path=str(QA_DIR / "qa_03_interactive.png"), timeout=60000, animations="disabled")
 
             load_elapsed = round(time.time() - t0, 2)
             browser.close()
