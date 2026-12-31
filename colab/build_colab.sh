@@ -157,17 +157,38 @@ PY
 run_import() {
   section "Importing project (Godot headless)"
   cd "$REPO_DIR"
-  "$GODOT_BIN" --headless --path "$REPO_DIR" --import --quit 2>&1 | tee /content/ibs-import.log | tail -n 40
+  timeout --signal=TERM --kill-after=10 240 "$GODOT_BIN" --headless --path "$REPO_DIR" --import --quit 2>&1 | tee /content/ibs-import.log | tail -n 40
   return 0
 }
 
 run_tests() {
   section "Automated GDScript test suite"
   cd "$REPO_DIR"
-  "$GODOT_BIN" --headless --path "$REPO_DIR" res://tests/test_runner.tscn 2>&1 | tee /content/ibs-tests.log
+  timeout --signal=TERM --kill-after=10 "${IBS_TEST_TIMEOUT:-420}" "$GODOT_BIN" --headless --path "$REPO_DIR" res://tests/test_runner.tscn 2>&1 | tee /content/ibs-tests.log
   local rc=${PIPESTATUS[0]}
   [ "$rc" -eq 0 ] || fail "Test suite failed (exit $rc)"
   echo "Tests passed."
+}
+
+start_log_relay() {
+  # Streams build log chunks to ntfy while the pipeline runs (the notebook captures stdout only at the end).
+  [ "${IBS_RELAY:-1}" = "1" ] || return 0
+  local log_file="${IBS_BUILD_LOG:-/content/ibs-build.log}"
+  : > "$log_file" 2>/dev/null || true
+  (
+    local offset=0 size=0 chunk=""
+    while true; do
+      sleep 12
+      size=$(stat -c %s "$log_file" 2>/dev/null || echo 0)
+      if [ "$size" -gt "$offset" ]; then
+        chunk=$(tail -c +$((offset + 1)) "$log_file" | head -c 3200 | sed 's/\x1b\[[0-9;]*m//g')
+        offset=$size
+        curl -fsS --max-time 10 -X POST -H "Title: IBS live $(date -u +%T)" -d "$chunk" "$NTFY_URL" >/dev/null 2>&1 || true
+      fi
+    done
+  ) &
+  RELAY_PID=$!
+  trap 'kill "$RELAY_PID" 2>/dev/null || true' EXIT
 }
 
 migrate_export_preset() {
@@ -240,7 +261,7 @@ run_export() {
   migrate_export_preset
   cd "$REPO_DIR"
   rm -f "/content/$APK_NAME"
-  "$GODOT_BIN" --headless --path "$REPO_DIR" --export-release "Android" "/content/$APK_NAME" 2>&1 | tee /content/ibs-export.log | tail -n 60
+  timeout --signal=TERM --kill-after=10 "${IBS_EXPORT_TIMEOUT:-600}" "$GODOT_BIN" --headless --path "$REPO_DIR" --export-release "Android" "/content/$APK_NAME" 2>&1 | tee /content/ibs-export.log | tail -n 60
   local rc=${PIPESTATUS[0]}
   [ "$rc" -eq 0 ] || fail "Android export failed (exit $rc)"
   [ -f "/content/$APK_NAME" ] || fail "APK was not produced"
@@ -272,6 +293,7 @@ publish_artifact() {
 
 main() {
   trap 'on_error $LINENO' ERR
+  start_log_relay
   section "Pipeline start $(date -u +%FT%TZ)"
   setup_godot
   if [ "$ACTION" = "setup" ]; then return 0; fi
