@@ -216,16 +216,18 @@ PY
   [ -f "$out_apk" ] || fail "APK file missing after export"
   local bt
   bt="$(ls -1 "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -n1)"
-  "$ANDROID_SDK_ROOT/build-tools/${bt}/apksigner" verify --verbose "$out_apk" | head -n 12
+  "$ANDROID_SDK_ROOT/build-tools/${bt}/apksigner" verify --verbose "$out_apk" | awk 'NR<=12'
   "$ANDROID_SDK_ROOT/build-tools/${bt}/zipalign" -c 4 "$out_apk" && echo "zipalign OK"
-  "$ANDROID_SDK_ROOT/build-tools/${bt}/aapt2" dump badging "$out_apk" | head -n 8
-  local sha size
+  "$ANDROID_SDK_ROOT/build-tools/${bt}/aapt2" dump badging "$out_apk" | awk 'NR<=10'
+  du -sh "$REPO_DIR/assets/baked" "$REPO_DIR/assets/baked"/* 2>/dev/null || true
+  local sha size bytes
   sha="$(sha256sum "$out_apk" | awk '{print $1}')"
   size="$(du -h "$out_apk" | cut -f1)"
+  bytes="$(stat -c%s "$out_apk")"
   echo "APK_PATH=$out_apk"
-  echo "APK_SIZE=$size"
+  echo "APK_SIZE=$size (${bytes} bytes)"
   echo "APK_SHA256=$sha"
-  notify "IBS v2 APK BUILT" "SIZE=$size SHA256=$sha PATH=$out_apk"
+  notify "IBS v2 APK BUILT" "SIZE=$size (${bytes} bytes) SHA256=$sha"
 }
 
 publish_artifact() {
