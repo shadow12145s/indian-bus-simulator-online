@@ -60,13 +60,13 @@ func _ready() -> void:
 	_font_semi = UIFactory.font("semibold")
 	_font_reg = UIFactory.font("medium")
 	Settings.changed.connect(_on_settings_changed)
-	opacity = float(Settings.get_value("touch_opacity"))
+	_opacity = float(Settings.get_value("touch_opacity"))
 	set_enabled(bool(Settings.get_value("show_touch")))
 	_layout()
 
 func _on_settings_changed(key: String) -> void:
 	if key in ["show_touch", "touch_scale", "touch_opacity", "steer_on_left"] or key == "":
-		opacity = float(Settings.get_value("touch_opacity"))
+		_opacity = float(Settings.get_value("touch_opacity"))
 		set_enabled(bool(Settings.get_value("show_touch")))
 		_layout()
 		queue_redraw()
@@ -163,7 +163,7 @@ func _sb(fill: Color, border: Color, radius: int) -> StyleBoxFlat:
 func _draw() -> void:
 	if not enabled or _steer_r <= 1.0:
 		return
-	var a: float = clampf(opacity, 0.25, 1.0)
+	var a: float = clampf(_opacity, 0.25, 1.0)
 	_draw_steering(a)
 	_draw_pedal(_throttle_center, _throttle_r, "GO", "THROTTLE", Color(0.18, 0.76, 0.52), throttle_value > 0.01, a)
 	_draw_pedal(_brake_center, _brake_r, "STOP", "BRAKE", Color(0.92, 0.32, 0.32), brake_value > 0.01, a)

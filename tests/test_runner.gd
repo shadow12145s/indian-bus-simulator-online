@@ -13,6 +13,24 @@ var _failures: Array[String] = []
 var _pickup_results: Array = []
 var _route_results: Array = []
 var _last_chat: Array = []
+var _offline_done: Array = [false, {}]
+var _last_error_text := ""
+
+func _on_route_completed(summary: Dictionary) -> void:
+	_offline_done[0] = true
+	_offline_done[1] = summary
+
+func _on_pickup_result(stop_id: String, ok: bool, reason: String) -> void:
+	_pickup_results.append({"stop": stop_id, "ok": ok, "reason": reason})
+
+func _on_route_result(res: Dictionary) -> void:
+	_route_results.append(res)
+
+func _on_chat_received(entry: Dictionary) -> void:
+	_last_chat.append(entry)
+
+func _on_server_error(_code: String, message: String) -> void:
+	_last_error_text = message
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -40,14 +58,6 @@ func _check(cond: bool, label: String) -> void:
 		_failed += 1
 		_failures.append(label)
 		print("  [FAIL] " + label)
-
-func _wait_until(pred: Callable, timeout_ms: int) -> bool:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 <= timeout_ms:
-		if bool(pred.call()):
-			return true
-		await get_tree().process_frame
-	return bool(pred.call())
 
 func _wait_physics(frames: int) -> void:
 	for i in range(frames):
@@ -437,10 +447,8 @@ func _test_offline_session() -> void:
 	gw.traffic.set_hits_enabled(false)
 	var money_before := SaveManager.get_money()
 	var xp_before := SaveManager.get_xp()
-	var completed_box := [false, {}]
-	gw.route.route_completed.connect(func(summary: Dictionary) -> void:
-		completed_box[0] = true
-		completed_box[1] = summary)
+	_offline_done = [false, {}]
+	gw.route.route_completed.connect(_on_route_completed)
 	var stops: Array = gw.route.stops.duplicate()
 	for i in range(stops.size()):
 		var sid := str(stops[i])
@@ -448,10 +456,10 @@ func _test_offline_session() -> void:
 		gw.bus.place_at(lane, WorldData.stop_yaw(sid))
 		gw.bus.set_doors(true)
 		if i < stops.size() - 1:
-			var advanced: bool = await _wait_until(func() -> bool: return gw.route.stop_index > i, 4000)
+			var advanced: bool = await _wait_stop_advance(gw, i, 4000)
 			_check(advanced, "stop served and route advances: " + sid)
 		else:
-			var finished: bool = await _wait_until(func() -> bool: return bool(completed_box[0]), 5000)
+			var finished: bool = await _wait_offline_done(5000)
 			_check(finished, "final stop completes the shift: " + sid)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -459,8 +467,8 @@ func _test_offline_session() -> void:
 	_check(gw.route.boarded_total > 0, "passengers boarded during the shift (%d)" % gw.route.boarded_total)
 	_check(gw.route.fares_earned > 0, "ticket fares were collected (%d)" % gw.route.fares_earned)
 	_check(gw.route.phase == RouteManager.Phase.DONE, "route is in DONE phase")
-	_check(bool(completed_box[0]), "route_completed signal fired")
-	var completed_summary: Dictionary = completed_box[1]
+	_check(bool(_offline_done[0]), "route_completed signal fired")
+	var completed_summary: Dictionary = _offline_done[1]
 	_check(int(completed_summary.get("total", 0)) > 0, "payout summary has a positive total (%d)" % int(completed_summary.get("total", 0)))
 	_check(SaveManager.get_money() == money_before + int(completed_summary.get("total", 0)), "payout credited to the player's bank")
 	_check(SaveManager.get_xp() == xp_before + int(completed_summary.get("xp", 0)), "route XP credited to the profile")
@@ -478,19 +486,71 @@ func _test_offline_session() -> void:
 # 8. Online multiplayer against a real dedicated server process
 # ===========================================================================
 
-func _wait_until_any(pred: Callable, timeout_ms: int) -> bool:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < timeout_ms:
-		if bool(pred.call()):
-			return true
-		await get_tree().process_frame
-	return bool(pred.call())
-
 func _room_listed(code: String) -> bool:
 	for r in NetworkManager.servers_rooms:
 		if str(r.get("code", "")) == code:
 			return true
 	return false
+
+func _wait_stop_advance(gw: GameWorld, index: int, timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while gw.route.stop_index <= index and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return gw.route.stop_index > index
+
+func _wait_offline_done(timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not bool(_offline_done[0]) and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return bool(_offline_done[0])
+
+func _wait_connected(timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while NetworkManager.mode != NetworkManager.Mode.CLIENT and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return NetworkManager.mode == NetworkManager.Mode.CLIENT
+
+func _wait_in_room(want: bool, timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while NetworkManager.in_room() != want and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return NetworkManager.in_room() == want
+
+func _wait_room_listed(code: String, timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not _room_listed(code) and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return _room_listed(code)
+
+func _wait_driving(timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while NetworkManager.current_room_state() != "driving" and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return NetworkManager.current_room_state() == "driving"
+
+func _wait_pickups(n: int, timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while _pickup_results.size() < n and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return _pickup_results.size() >= n
+
+func _wait_chat(n: int, timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while _last_chat.size() < n and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return _last_chat.size() >= n
+
+func _wait_route_results(n: int, timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while _route_results.size() < n and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return _route_results.size() >= n
+
+func _wait_error_text(timeout_ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while _last_error_text == "" and Time.get_ticks_msec() - t0 <= timeout_ms:
+		await get_tree().process_frame
+	return _last_error_text != ""
 
 func _test_online_multiplayer() -> void:
 	_section("online multiplayer")
@@ -498,10 +558,10 @@ func _test_online_multiplayer() -> void:
 	_pickup_results.clear()
 	_route_results.clear()
 	_last_chat.clear()
-	NetworkManager.pickup_result.connect(func(stop_id: String, ok: bool, reason: String) -> void:
-		_pickup_results.append({"stop": stop_id, "ok": ok, "reason": reason}))
-	NetworkManager.route_result.connect(func(res: Dictionary) -> void: _route_results.append(res))
-	NetworkManager.chat_received.connect(func(entry: Dictionary) -> void: _last_chat.append(entry))
+	NetworkManager.pickup_result.connect(_on_pickup_result)
+	NetworkManager.route_result.connect(_on_route_result)
+	NetworkManager.chat_received.connect(_on_chat_received)
+	_offline_done = [false, {}]
 
 	# Start a real headless dedicated server as a separate Godot process.
 	var exe := OS.get_executable_path()
@@ -515,14 +575,14 @@ func _test_online_multiplayer() -> void:
 	await get_tree().create_timer(3.0).timeout
 
 	NetworkManager.connect_to_server("127.0.0.1", SERVER_PORT)
-	var connected: bool = await _wait_until(func() -> bool: return NetworkManager.mode == NetworkManager.Mode.CLIENT, 9000)
+	var connected: bool = await _wait_connected(9000)
 	_check(connected, "client connects to the dedicated server over ENet")
 	if not connected:
 		OS.kill(pid)
 		return
 	# --- Create a public room -------------------------------------------------
 	NetworkManager.create_room("Test Highway Room", true, "school_trip", "rain", "sunset")
-	var joined: bool = await _wait_until(func() -> bool: return NetworkManager.in_room(), 6000)
+	var joined: bool = await _wait_in_room(true, 6000)
 	_check(joined, "room created and joined")
 	if not joined:
 		NetworkManager.disconnect_from_server()
@@ -537,11 +597,11 @@ func _test_online_multiplayer() -> void:
 	_check(str(info.get("code", "")).length() >= 4, "room has a shareable code (%s)" % str(info.get("code", "")))
 	# --- Server list for lobby browsers --------------------------------------
 	NetworkManager.request_rooms()
-	var listed: bool = await _wait_until_any(func() -> bool: return _room_listed(str(info.get("code", ""))), 4000)
+	var listed: bool = await _wait_room_listed(str(info.get("code", "")), 4000)
 	_check(listed, "public room appears in the server browser list")
 	# --- Start the drive as host ---------------------------------------------
 	NetworkManager.start_game()
-	var driving: bool = await _wait_until(func() -> bool: return NetworkManager.current_room_state() == "driving", 5000)
+	var driving: bool = await _wait_driving(5000)
 	_check(driving, "host starts the drive and server moves room to driving state")
 	# --- Stream a legitimate vehicle state at the first stop -----------------
 	var lane: Vector3 = WorldData.STOPS["city_stand"]["lane"]
@@ -550,35 +610,32 @@ func _test_online_multiplayer() -> void:
 	await get_tree().create_timer(0.25).timeout
 	# --- Authoritative pickups ----------------------------------------------
 	NetworkManager.request_pickup("city_stand")
-	await _wait_until(func() -> bool: return _pickup_results.size() >= 1, 3000)
+	await _wait_pickups(1, 3000)
 	_check(_pickup_results.size() >= 1 and bool(_pickup_results[0]["ok"]), "server accepts a valid stop pickup (doors open, stationary, in bay)")
 	NetworkManager.request_pickup("city_stand")
-	await _wait_until(func() -> bool: return _pickup_results.size() >= 2, 3000)
+	await _wait_pickups(2, 3000)
 	_check(_pickup_results.size() >= 2 and bool(_pickup_results[1]["ok"]), "second pickup at the same stop is allowed")
 	NetworkManager.request_pickup("city_stand")
-	await _wait_until(func() -> bool: return _pickup_results.size() >= 3, 3000)
+	await _wait_pickups(3, 3000)
 	_check(_pickup_results.size() >= 3 and not bool(_pickup_results[2]["ok"]) and str(_pickup_results[2]["reason"]) == "stop_already_served", "third pickup at the same stop is rejected by the server")
 	# A pickup away from the stop bay is rejected.
 	NetworkManager.request_pickup("forest")
-	await _wait_until(func() -> bool: return _pickup_results.size() >= 4, 3000)
+	await _wait_pickups(4, 3000)
 	_check(_pickup_results.size() >= 4 and not bool(_pickup_results[3]["ok"]), "pickup for a stop not on the room route is rejected")
 	# --- Chat goes through the server filter ---------------------------------
 	var chat_before := _last_chat.size()
 	NetworkManager.send_chat("Namaste team, drive safe!")
-	await _wait_until(func() -> bool: return _last_chat.size() > chat_before, 3000)
+	await _wait_chat(chat_before + 1, 3000)
 	var chat_ok := false
 	for e in _last_chat:
 		if str(e.get("text", "")).contains("drive safe"):
 			chat_ok = true
 	_check(chat_ok, "chat message relayed back through the server")
 	# --- Authoritative route result -----------------------------------------
-	var claim := {
-		"route_id": "school_trip", "passengers": 24, "fares": 5000, "satisfaction": 90.0,
-		"perfect_stops": 3, "collisions": 0, "distance_km": 9.4, "stops_completed": 3, "time_s": 620, "completed": true,
-	}
+	var claim: Dictionary = {"route_id": "school_trip", "passengers": 24, "fares": 5000, "satisfaction": 90.0, "perfect_stops": 3, "collisions": 0, "distance_km": 9.4, "stops_completed": 3, "time_s": 620, "completed": true}
 	money_before := SaveManager.get_money() # sent inside dict is ignored by the server
 	NetworkManager.submit_route_result(claim)
-	await _wait_until(func() -> bool: return _route_results.size() >= 1, 4000)
+	await _wait_route_results(1, 4000)
 	if _route_results.size() >= 1:
 		var rr: Dictionary = _route_results[0]
 		_check(bool(rr.get("ok", false)), "server accepts a valid route completion")
@@ -589,26 +646,26 @@ func _test_online_multiplayer() -> void:
 		_check(false, "server responds to route submission")
 	# Second submission in the same room is refused.
 	NetworkManager.submit_route_result(claim)
-	await _wait_until(func() -> bool: return _route_results.size() >= 2, 4000)
+	await _wait_route_results(2, 4000)
 	_check(_route_results.size() >= 2 and not bool(_route_results[1].get("ok", true)) and str(_route_results[1].get("reason", "")) == "already_completed", "second route completion in the same room is rejected")
 	_check(money_before == SaveManager.get_money(), "server payout is NOT credited client-side until GameWorld applies it")
 	# --- Invite-only room flow: leave the room, create a private room ---------
 	NetworkManager.leave_room()
-	var left: bool = await _wait_until(func() -> bool: return not NetworkManager.in_room(), 3000)
+	var left: bool = await _wait_in_room(false, 3000)
 	_check(left, "leaving the room clears local room state")
 	await get_tree().create_timer(0.3).timeout
 	_check(not _room_listed(str(info.get("code", ""))), "room disappears from browser list after the host leaves")
 	NetworkManager.create_room("Private Test", false, "village_link", "fog", "morning")
-	var joined_private: bool = await _wait_until(func() -> bool: return NetworkManager.in_room(), 5000)
+	var joined_private: bool = await _wait_in_room(true, 5000)
 	_check(joined_private and not bool(NetworkManager.room_info.get("is_public", true)), "private room created and marked invite-only")
 	# Joining a non-existent room code returns a clean server error.
 	NetworkManager.leave_room()
 	await get_tree().create_timer(0.3).timeout
-	var err_text := [""]
-	NetworkManager.server_error.connect(func(_code: String, message: String) -> void: err_text[0] = message)
+	_last_error_text = ""
+	NetworkManager.server_error.connect(_on_server_error)
 	NetworkManager.join_room("ZZZZZZ")
-	await _wait_until(func() -> bool: return err_text[0] != "", 3000)
-	_check(err_text[0] != "", "joining an unknown room code returns a server error")
+	await _wait_error_text(3000)
+	_check(_last_error_text != "", "joining an unknown room code returns a server error")
 	# --- Disconnect + cleanup -------------------------------------------------
 	NetworkManager.disconnect_from_server()
 	await get_tree().create_timer(0.3).timeout
