@@ -293,6 +293,10 @@ publish_artifact() {
 
 main() {
   trap 'on_error $LINENO' ERR
+  # Clean up anything left behind by an interrupted earlier run in the same runtime.
+  pkill -f 'tests/test_runner.tscn' 2>/dev/null || true
+  pkill -f 'dedicated_server.tscn' 2>/dev/null || true
+  pkill -f -- '--export-release' 2>/dev/null || true
   start_log_relay
   section "Pipeline start $(date -u +%FT%TZ)"
   setup_godot
