@@ -311,18 +311,36 @@ run_export() {
 
 publish_artifact() {
   [ "$PUBLISH" = "1" ] || return 0
-  section "Publishing build artifact from Colab"
+  section "Publishing build artifact to GitHub Release"
   local f="/content/$APK_NAME"
   [ -f "$f" ] || return 0
-  # Temp host used only as a transport bridge to the GitHub release uploader on the user's device.
-  local url=""
-  url="$(curl -fsSL --max-time 180 -A 'IBS-Colab-Build/1.0' -F "file=@$f" -F 'expire=259200' https://0x0.st 2>/dev/null | tail -n1 || true)"
-  if [ -z "$url" ]; then
-    url="$(curl -fsSL --max-time 180 --upload-file "$f" https://temp.sh/ibs-release.apk 2>/dev/null | tail -n1 || true)"
+  local sha
+  sha="$(sha256sum "$f" | cut -d' ' -f1)"
+  echo "IBS_APK_SHA256=$sha"
+  echo "IBS_APK_SIZE=$(du -h "$f" | cut -f1)"
+  # Upload APK as a release asset via the GitHub REST API (no temp host needed).
+  local token="${IBS_GH_TOKEN:-}"
+  local rel_id="${IBS_RELEASE_ID:-505153706}"
+  if [ -z "$token" ]; then
+    echo "IBS_GH_TOKEN not set — skipping GitHub Release asset upload."
+    notify "IBS ARTIFACT READY" "no-upload sha=$sha size=$(du -h "$f" | cut -f1)"
+    return 0
   fi
-  echo "IBS_ARTIFACT_URL=$url"
-  echo "IBS_APK_SHA256=$(sha256sum "$f" | cut -d' ' -f1)"
-  notify "IBS ARTIFACT READY" "URL=$url"$'\n'"SHA256=$(sha256sum "$f" | cut -d' ' -f1)"$'\n'"SIZE=$(du -h "$f" | cut -f1)"
+  local upload_url="https://uploads.github.com/repos/shadow12145s/indian-bus-simulator-online/releases/${rel_id}/assets?name=IndianBusSimulatorOnline.apk"
+  local http_code
+  http_code="$(curl -fsSL --max-time 300 -w '%{http_code}' -o /content/ibs-release-asset.json     -H "Authorization: Bearer $token"     -H "Content-Type: application/octet-stream"     --data-binary "@$f"     "$upload_url" 2>/dev/null || true)"
+  if [ "$http_code" = "201" ]; then
+    local asset_url
+    asset_url="$(python3 -c "import json;print(json.load(open('/content/ibs-release-asset.json'))['browser_download_url'])" 2>/dev/null || echo "")"
+    echo "IBS_ARTIFACT_URL=$asset_url"
+    notify "IBS ARTIFACT READY" "URL=$asset_url"$'
+'"SHA256=$sha"$'
+'"SIZE=$(du -h "$f" | cut -f1)"
+  else
+    echo "Upload HTTP $http_code"
+    cat /content/ibs-release-asset.json 2>/dev/null || true
+    notify "IBS ARTIFACT READY" "upload-failed http=$http_code sha=$sha size=$(du -h "$f" | cut -f1)"
+  fi
 }
 
 main() {
