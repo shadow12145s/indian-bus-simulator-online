@@ -1,0 +1,10 @@
+# Godot 4 import cache / editor state
+.godot/
+*.translation
+export_credentials.cfg
+
+# Local build output
+build/
+*.apk
+*.aab
+*.idsig

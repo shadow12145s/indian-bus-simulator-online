@@ -164,7 +164,7 @@ run_import() {
 run_tests() {
   section "Automated GDScript test suite"
   cd "$REPO_DIR"
-  "$GODOT_BIN" --headless --path "$REPO_DIR" --script res://tests/run_tests.gd 2>&1 | tee /content/ibs-tests.log
+  "$GODOT_BIN" --headless --path "$REPO_DIR" res://tests/test_runner.tscn 2>&1 | tee /content/ibs-tests.log
   local rc=${PIPESTATUS[0]}
   [ "$rc" -eq 0 ] || fail "Test suite failed (exit $rc)"
   echo "Tests passed."
@@ -173,6 +173,12 @@ run_tests() {
 migrate_export_preset() {
   section "Preparing Android export preset"
   cd "$REPO_DIR"
+  if [ ! -f /content/ibs-release.keystore ]; then
+    keytool -genkeypair -v -keystore /content/ibs-release.keystore -alias ibsrelease \
+      -keyalg RSA -keysize 2048 -validity 10000 \
+      -storepass ibs-colab-2026 -keypass ibs-colab-2026 \
+      -dname "CN=Indian Bus Simulator Online, OU=Games, O=IBS, L=Delhi, S=Delhi, C=IN" >/dev/null 2>&1
+  fi
   python3 - "$REPO_DIR/export_presets.cfg" "$ANDROID_SDK_ROOT" "$JAVA_HOME" <<'PY'
 import os, sys, re
 p, sdk, java_home = sys.argv[1:4]
@@ -180,25 +186,53 @@ if not os.path.exists(p):
     sys.exit(0)
 t = open(p).read()
 # Keep the repository preset machine-independent; inject Colab paths only in the Colab working copy.
-t = re.sub(r'^android_sdk_path=.*$', 'android_sdk_path="%s"' % sdk, t, flags=re.M)
-t = re.sub(r'^java_sdk_path=.*$', 'java_sdk_path="%s"' % java_home, t, flags=re.M)
-if 'android_sdk_path=' not in t:
-    t = t.replace('[preset.0.options]\n', '[preset.0.options]\nandroid_sdk_path="%s"\njava_sdk_path="%s"\n' % (sdk, java_home))
-# Signing: use generated Colab keystore if present.
+def setkey(text, key, value):
+    line = '%s=%s' % (key, value)
+    if re.search(r'^%s=.*$' % re.escape(key), text, flags=re.M):
+        return re.sub(r'^%s=.*$' % re.escape(key), lambda m: line, text, flags=re.M)
+    return text.rstrip() + '\n' + line + '\n'
+t = setkey(t, 'android_sdk_path', '"%s"' % sdk)
+t = setkey(t, 'java_sdk_path', '"%s"' % java_home)
 ks = '/content/ibs-release.keystore'
-if os.path.exists(ks):
-    t = re.sub(r'^keystore/release=.*$', 'keystore/release="%s"' % ks, t, flags=re.M)
-    t = re.sub(r'^keystore/release_user=.*$', 'keystore/release_user="ibsrelease"', t, flags=re.M)
-    t = re.sub(r'^keystore/release_password=.*$', 'keystore/release_password="ibs-colab-2026"', t, flags=re.M)
-open(p, 'w').write(t)
+t = setkey(t, 'keystore/release', '"%s"' % ks)
+t = setkey(t, 'keystore/release_user', '"ibsrelease"')
+t = setkey(t, 'keystore/release_password', '"ibs-colab-2026"')
+# Ensure keystore entries live in the options section, not after some other section header.
+lines = t.splitlines()
+first_hdr = None
+for i, line in enumerate(lines):
+    if line.strip() == '[preset.0.options]':
+        first_hdr = i
+        break
+if first_hdr is None:
+    lines += ['', '[preset.0.options]']
+    first_hdr = len(lines) - 1
+ks_keys = {}
+clean = []
+for line in lines:
+    m = re.match(r'^(keystore/[a-z_]+)=', line)
+    if m:
+        ks_keys[m.group(1)] = line
+    else:
+        clean.append(line)
+last_hdr = 0
+for i, line in enumerate(clean):
+    if line.startswith('['):
+        last_hdr = i
+if last_hdr <= first_hdr:
+    clean += [''] + list(ks_keys.values())
+else:
+    # Insert before the section that follows preset.0.options.
+    insert_at = len(clean)
+    for i in range(first_hdr + 1, len(clean)):
+        if clean[i].startswith('['):
+            insert_at = i
+            break
+    todo = [ks_keys[k] for k in ['keystore/debug', 'keystore/debug_user', 'keystore/debug_password', 'keystore/release', 'keystore/release_user', 'keystore/release_password'] if k in ks_keys]
+    clean[insert_at:insert_at] = todo
+open(p, 'w').write('\n'.join(clean) + '\n')
 print('Patched export_presets.cfg for Colab.')
 PY
-  if [ ! -f /content/ibs-release.keystore ]; then
-    keytool -genkeypair -v -keystore /content/ibs-release.keystore -alias ibsrelease \
-      -keyalg RSA -keysize 2048 -validity 10000 \
-      -storepass ibs-colab-2026 -keypass ibs-colab-2026 \
-      -dname "CN=Indian Bus Simulator Online, OU=Games, O=IBS, L=Delhi, S=Delhi, C=IN" >/dev/null 2>&1
-  fi
 }
 
 run_export() {
