@@ -560,6 +560,20 @@ func _wait_error_text(timeout_ms: int) -> bool:
 		await get_tree().process_frame
 	return _last_error_text != ""
 
+func _route_claim() -> Dictionary:
+	var d: Dictionary = {}
+	d["route_id"] = "school_trip"
+	d["passengers"] = 24
+	d["fares"] = 5000
+	d["satisfaction"] = 90.0
+	d["perfect_stops"] = 3
+	d["collisions"] = 0
+	d["distance_km"] = 9.4
+	d["stops_completed"] = 3
+	d["time_s"] = 620
+	d["completed"] = true
+	return d
+
 func _test_online_multiplayer() -> void:
 	_section("online multiplayer")
 	SaveManager.reset_profile()
@@ -640,8 +654,8 @@ func _test_online_multiplayer() -> void:
 			chat_ok = true
 	_check(chat_ok, "chat message relayed back through the server")
 	# --- Authoritative route result -----------------------------------------
-	var claim: Dictionary = {"route_id": "school_trip", "passengers": 24, "fares": 5000, "satisfaction": 90.0, "perfect_stops": 3, "collisions": 0, "distance_km": 9.4, "stops_completed": 3, "time_s": 620, "completed": true}
-	money_before := SaveManager.get_money() # sent inside dict is ignored by the server
+	var money_before: int = int(SaveManager.get_money())
+	var claim: Dictionary = _route_claim()
 	NetworkManager.submit_route_result(claim)
 	await _wait_route_results(1, 4000)
 	if _route_results.size() >= 1:
