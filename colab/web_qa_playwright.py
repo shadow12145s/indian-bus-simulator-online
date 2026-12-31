@@ -111,12 +111,10 @@ def main() -> int:
             except Exception:
                 pass
 
-            # Send a click / Enter interaction and capture post-interaction screenshot
+            # Click "START DRIVING" button on home screen and capture Play/Route screen
             try:
-                page.mouse.click(640, 360)
-                time.sleep(1.5)
-                page.keyboard.press("Enter")
-                time.sleep(4.0)
+                page.mouse.click(265, 385)
+                time.sleep(2.5)
             except Exception:
                 pass
             page.screenshot(path=str(QA_DIR / "qa_03_interactive.png"))

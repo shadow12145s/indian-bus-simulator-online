@@ -334,9 +334,10 @@ func _build_body() -> void:
 		_box(self, Vector3(0.3, 0.055, 0.07), Vector3(sx * (w * 0.5 + 0.13), 2.88, -hl + 0.2), mat_dark)
 		_box(self, Vector3(0.14, 0.4, 0.22), Vector3(sx * (w * 0.5 + 0.26), 2.7, -hl + 0.22), mat_dark)
 		_box(self, Vector3(0.01, 0.32, 0.16), Vector3(sx * (w * 0.5 + 0.335), 2.7, -hl + 0.22), mat_glass)
-	# Side company / branding labels
+	# Side company / branding labels (Label3D faces local +Z -> +90 deg faces +X, -90 deg faces -X)
 	for sx2 in [-1.0, 1.0]:
-		var l := _label(self, "BHARAT YATRA", Vector3(sx2 * (w * 0.5 + 0.032), 1.93, 0.25), Vector3(0, -90.0 * sx2, 0), 44, 0.0058, UIFactory.to_color(str(custom.get("accent", "#FFFFFF"))), 8, Color(0.02, 0.03, 0.05, 0.9))
+		var l := _label(self, "BHARAT YATRA", Vector3(sx2 * (w * 0.5 + 0.032), 1.56, 0.25), Vector3(0, 90.0 * sx2, 0), 44, 0.0058, UIFactory.to_color(str(custom.get("accent", "#FFFFFF"))), 8, Color(0.02, 0.03, 0.05, 0.9))
+		l.double_sided = false
 		company_labels.append(l)
 	# Wheel arches (dark trims around wheels make the bus look grounded)
 	for wz in [-float(spec.get("wb_front", 3.65)), float(spec.get("wb_rear", 3.35))]:

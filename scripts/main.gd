@@ -140,9 +140,9 @@ func _build_stage() -> void:
 	_stage_cam.near = 0.1
 	_stage_cam.far = 120.0
 	_stage.add_child(_stage_cam)
-	_stage_cam.position = Vector3(0.0, 2.35, 10.4)
-	_stage_cam.h_offset = -2.15
-	_stage_cam.look_at_from_position(_stage_cam.position, Vector3(0.0, 1.55, 0.0), Vector3.UP)
+	_stage_cam.position = Vector3(0.0, 2.85, 13.8)
+	_stage_cam.h_offset = -2.65
+	_stage_cam.look_at_from_position(_stage_cam.position, Vector3(0.0, 1.65, 0.0), Vector3.UP)
 	_stage_cam.current = true
 	Settings.quality_changed.connect(func() -> void:
 		if _stage_cam != null:
