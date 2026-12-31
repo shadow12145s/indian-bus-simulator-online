@@ -119,7 +119,7 @@ setup_android() {
     sdkmanager --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0" >/dev/null
     yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true
   fi
-  java -version 2>&1 | head -n 1
+  java -version 2>&1 | sed -n '1p' || true
   echo "ANDROID_HOME=$ANDROID_SDK_ROOT"
   ls "$ANDROID_SDK_ROOT/build-tools"
 }
