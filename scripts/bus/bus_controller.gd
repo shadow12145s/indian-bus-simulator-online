@@ -235,7 +235,8 @@ func _build_collision() -> void:
 	var box := BoxShape3D.new()
 	box.size = Vector3(half_width * 2.0 - 0.14, body_height - 0.55, body_length - 0.35)
 	collision_shape.shape = box
-	collision_shape.position = Vector3(0, 0.55 + (body_height - 0.55) * 0.5, 0)
+	# Wheels sit at y = 0 in bus-local space, so the collision box bottom must touch y = 0 too.
+	collision_shape.position = Vector3(0, (body_height - 0.55) * 0.5, 0)
 	add_child(collision_shape)
 
 # ===========================================================================

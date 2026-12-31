@@ -473,7 +473,7 @@ func _build_lobby() -> void:
 	code_row.add_child(copy_btn)
 	lv.add_child(code_row)
 	lv.add_child(UIFactory.divider())
-	lv.add_child(MenuKit.kv("Route", str(route_data.get("name", route_id.title())), UIFactory.C_TEXT))
+	lv.add_child(MenuKit.kv("Route", str(route_data.get("name", route_id.capitalize())), UIFactory.C_TEXT))
 	lv.add_child(MenuKit.kv("Route board", str(route_data.get("hindi", "")), UIFactory.C_AMBER))
 	lv.add_child(MenuKit.kv("Stops", str((route_data.get("stops", []) as Array).size()), UIFactory.C_TEXT))
 	lv.add_child(MenuKit.kv("Weather", str(GameData.WEATHERS.get(str(info.get("weather", "sunny")), {}).get("name", "Sunny")), UIFactory.C_TEXT))
