@@ -158,7 +158,24 @@ run_import() {
   section "Importing project (Godot headless)"
   cd "$REPO_DIR"
   timeout --signal=TERM --kill-after=10 240 "$GODOT_BIN" --headless --path "$REPO_DIR" --import --quit 2>&1 | tee /content/ibs-import.log | tail -n 40
+  if grep -qE "SCRIPT ERROR|Failed to load script|Failed to compile" /content/ibs-import.log; then
+    echo "---- parse / compile errors from import ----"
+    grep -E "SCRIPT ERROR|Failed to load|Failed to compile|Parse Error|Compile Error|at: GDScript|at: load" /content/ibs-import.log | head -n 80
+    fail "Project scripts failed to parse/compile during import"
+  fi
   return 0
+}
+
+run_precheck() {
+  section "Script parse pre-check (3 frames)"
+  cd "$REPO_DIR"
+  timeout --signal=TERM --kill-after=5 120 "$GODOT_BIN" --headless --path "$REPO_DIR" res://tests/test_runner.tscn --quit-after 3 > /content/ibs-precheck.log 2>&1 || true
+  if grep -qE "SCRIPT ERROR|Failed to load script|Failed to compile|Parse Error" /content/ibs-precheck.log; then
+    echo "---- pre-check errors ----"
+    grep -E "SCRIPT ERROR|Failed to load|Failed to compile|Parse Error|Compile Error|at: GDScript|at: load" /content/ibs-precheck.log | head -n 80
+    fail "Script parse pre-check failed"
+  fi
+  echo "Pre-check clean."
 }
 
 run_tests() {
@@ -318,6 +335,7 @@ main() {
   write_editor_settings
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "test" ]; then
     run_import
+    run_precheck
     run_tests
   fi
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "export" ]; then

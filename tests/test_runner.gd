@@ -32,8 +32,16 @@ func _on_chat_received(entry: Dictionary) -> void:
 func _on_server_error(_code: String, message: String) -> void:
 	_last_error_text = message
 
+const WATCHDOG_SECONDS := 210.0
+
+func _on_watchdog() -> void:
+	print("IBS_TEST_WATCHDOG timeout — suite stalled (a coroutine likely aborted on a script error)")
+	get_tree().quit(2)
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var wd := get_tree().create_timer(WATCHDOG_SECONDS, true, false, true)
+	wd.timeout.connect(_on_watchdog)
 	await get_tree().process_frame
 	var t0 := Time.get_ticks_msec()
 	await _run_all()
