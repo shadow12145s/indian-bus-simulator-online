@@ -69,7 +69,12 @@ bake_assets() {
     echo "IBS_SKIP_BAKE=1 — skipping HD asset baking."
     return 0
   fi
-  section "T4 GPU Asset Baker (2K PBR + 4K Skies + 44.1 kHz Audio/Music)"
+  if [ "${IBS_FORCE_BAKE:-0}" != "1" ] && [ -f "$REPO_DIR/assets/baked/music/ghat_serenity.wav" ] && [ -f "$REPO_DIR/assets/baked/sky/sky_sunset_sunny.png" ]; then
+    echo "Baked HD assets already present on Colab disk — reusing (set IBS_FORCE_BAKE=1 to rebake)."
+    du -sh "$REPO_DIR/assets/baked" "$REPO_DIR/assets/baked"/* 2>/dev/null || true
+    return 0
+  fi
+  section "T4 GPU Asset Baker (2K PBR + 4K Skies + 48 kHz Stereo Audio/Music)"
   python3 -c "import PIL, numpy" 2>/dev/null || pip install -q pillow numpy
   IBS_REPO_DIR="$REPO_DIR" python3 "$REPO_DIR/colab/bake_assets_t4.py"
   du -sh "$REPO_DIR/assets/baked" "$REPO_DIR/assets/baked"/* 2>/dev/null || true
@@ -187,6 +192,24 @@ run_tests() {
 run_export() {
   section "Android APK export (release)"
   mkdir -p "$REPO_DIR/build"
+  # Patch release keystore into export_presets.cfg for Colab signing
+  python3 - "$REPO_DIR/export_presets.cfg" <<'PY'
+import re, sys
+p = sys.argv[1]
+txt = open(p, "r", encoding="utf-8").read()
+repl = {
+    'keystore/debug=': 'keystore/debug="/content/ibs-release.keystore"',
+    'keystore/debug_user=': 'keystore/debug_user="ibsrelease"',
+    'keystore/debug_password=': 'keystore/debug_password="ibs-colab-2026"',
+    'keystore/release=': 'keystore/release="/content/ibs-release.keystore"',
+    'keystore/release_user=': 'keystore/release_user="ibsrelease"',
+    'keystore/release_password=': 'keystore/release_password="ibs-colab-2026"',
+}
+for k, v in repl.items():
+    txt = re.sub(rf'^{re.escape(k)}.*$', v, txt, flags=re.M)
+open(p, "w", encoding="utf-8").write(txt)
+print("Patched export_presets.cfg with Colab release keystore.")
+PY
   local out_apk="$REPO_DIR/build/${APK_NAME}"
   rm -f "$out_apk"
   timeout "${IBS_EXPORT_TIMEOUT:-900}" "$GODOT_BIN" --headless --path "$REPO_DIR" --export-release "Android" "$out_apk" 2>&1 | tee /content/ibs-export.log
@@ -202,6 +225,7 @@ run_export() {
   echo "APK_PATH=$out_apk"
   echo "APK_SIZE=$size"
   echo "APK_SHA256=$sha"
+  notify "IBS v2 APK BUILT" "SIZE=$size SHA256=$sha PATH=$out_apk"
 }
 
 publish_artifact() {
