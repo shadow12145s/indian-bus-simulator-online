@@ -10,8 +10,8 @@ signal horn_changed(held: bool)
 signal controls_changed()
 
 const UTIL_ROW1 := [
-	{"id": "ind_left", "label": "◀ IND", "flag": "ind_left"},
-	{"id": "ind_right", "label": "IND ▶", "flag": "ind_right"},
+	{"id": "ind_left", "label": "< IND", "flag": "ind_left"},
+	{"id": "ind_right", "label": "IND >", "flag": "ind_right"},
 	{"id": "hazard", "label": "HAZ", "flag": "hazard"},
 	{"id": "doors", "label": "DOOR", "flag": "doors"},
 	{"id": "horn", "label": "HORN", "flag": "horn"},
@@ -179,8 +179,8 @@ func _draw_steer_buttons(a: float) -> void:
 	var r := _steer_r * 0.56
 	var lc := Vector2(c.x - r * 1.15, c.y + 18.0 * _scale)
 	var rc := Vector2(c.x + r * 1.15, c.y + 18.0 * _scale)
-	_draw_pedal(lc, r, "◀", "LEFT", Color(0.98, 0.65, 0.16), steer_value < -0.2, a)
-	_draw_pedal(rc, r, "▶", "RIGHT", Color(0.98, 0.65, 0.16), steer_value > 0.2, a)
+	_draw_pedal(lc, r, "<", "LEFT", Color(0.98, 0.65, 0.16), steer_value < -0.2, a)
+	_draw_pedal(rc, r, ">", "RIGHT", Color(0.98, 0.65, 0.16), steer_value > 0.2, a)
 
 func _draw_steering(a: float) -> void:
 	var c := _steer_center

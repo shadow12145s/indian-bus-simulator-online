@@ -4,8 +4,8 @@ extends Control
 signal navigate(screen: String)
 signal launch_game(config: Dictionary)
 
-const WEATHER_IDS := ["sunny", "rain", "heavy_rain", "fog"]
-const TIME_IDS := ["morning", "noon", "sunset", "night"]
+const WEATHER_IDS := ["sunny", "cloudy", "rain", "heavy_rain", "fog"]
+const TIME_IDS := ["sunrise", "morning", "noon", "evening", "sunset", "night"]
 const FREE_ROAM := "free_roam"
 
 var _route_id := "city_express"
@@ -55,7 +55,7 @@ func _build_root() -> Control:
 	body.add_child(right)
 	var rscroll := UIFactory.scroll_box()
 	right.add_child(rscroll)
-	_setup_box = UIFactory.vbox(12)
+	_setup_box = UIFactory.vbox(8)
 	_setup_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rscroll.add_child(_setup_box)
 	_fill_routes()
@@ -182,13 +182,14 @@ func _fill_setup() -> void:
 	# Weather
 	_setup_box.add_child(MenuKit.section("WEATHER"))
 	var wgrid := GridContainer.new()
-	wgrid.columns = 2
-	wgrid.add_theme_constant_override("h_separation", 8)
-	wgrid.add_theme_constant_override("v_separation", 8)
+	wgrid.columns = 3
+	wgrid.add_theme_constant_override("h_separation", 6)
+	wgrid.add_theme_constant_override("v_separation", 6)
 	var wgroup := ButtonGroup.new()
 	for wid in WEATHER_IDS:
 		var w: Dictionary = GameData.WEATHERS[wid]
-		var b := UIFactory.button(str(w["name"]), "ChipButton", 42)
+		var b := UIFactory.button(str(w["name"]), "ChipButton", 34)
+		b.add_theme_font_size_override("font_size", 12)
 		b.toggle_mode = true
 		b.button_group = wgroup
 		b.button_pressed = wid == _weather
@@ -208,13 +209,14 @@ func _fill_setup() -> void:
 	# Time
 	_setup_box.add_child(MenuKit.section("TIME OF DAY"))
 	var tgrid := GridContainer.new()
-	tgrid.columns = 2
-	tgrid.add_theme_constant_override("h_separation", 8)
-	tgrid.add_theme_constant_override("v_separation", 8)
+	tgrid.columns = 3
+	tgrid.add_theme_constant_override("h_separation", 6)
+	tgrid.add_theme_constant_override("v_separation", 6)
 	var tgroup := ButtonGroup.new()
 	for tid in TIME_IDS:
 		var t: Dictionary = GameData.TIMES[tid]
-		var tb := UIFactory.button(str(t["name"]), "ChipButton", 42)
+		var tb := UIFactory.button(str(t["name"]), "ChipButton", 34)
+		tb.add_theme_font_size_override("font_size", 12)
 		tb.toggle_mode = true
 		tb.button_group = tgroup
 		tb.button_pressed = tid == _time
@@ -239,7 +241,7 @@ func _fill_setup() -> void:
 		pv.add_child(MenuKit.kv("Perfect stop bonus", "+%s each" % GameData.format_money(750), UIFactory.C_GREEN))
 	_setup_box.add_child(pay)
 
-	var launch := UIFactory.button("START SHIFT", "PrimaryButton", 58)
+	var launch := UIFactory.button(">>  START SHIFT", "PrimaryButton", 48)
 	launch.disabled = not unlocked
 	launch.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	launch.pressed.connect(_launch)

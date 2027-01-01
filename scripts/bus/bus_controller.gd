@@ -653,6 +653,8 @@ func _physics_process(delta: float) -> void:
 
 	# --- Accessories & visuals ---------------------------------------------
 	_update_accessories(dt)
+	if model != null and model.has_method("set_steering_angle"):
+		model.set_steering_angle(steer_angle)
 	_apply_wheel_visuals()
 	wheel_spin += (speed / wheel_radius) * dt
 	if absf(speed) > 0.2:

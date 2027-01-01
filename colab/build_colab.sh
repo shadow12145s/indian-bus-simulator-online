@@ -13,9 +13,9 @@ TEMPLATES_URL="https://github.com/godotengine/godot-builds/releases/download/${G
 ACTION="${IBS_ACTION:-full}"          # full | bake | test | export | setup
 PUBLISH="${IBS_PUBLISH:-1}"
 SKIP_BAKE="${IBS_SKIP_BAKE:-0}"
-APK_NAME="IndianBusSimulatorOnline-v3.apk"
-WEB_ZIP_NAME="IndianBusSimulatorOnline-v3-web.zip"
-RELEASE_TAG="${IBS_RELEASE_TAG:-v3.0.0}"
+APK_NAME="IndianBusSimulatorOnline-v3.1.apk"
+WEB_ZIP_NAME="IndianBusSimulatorOnline-v3.1-web.zip"
+RELEASE_TAG="${IBS_RELEASE_TAG:-v3.1.0}"
 NTFY_TOPIC="${IBS_NTFY_TOPIC:-ibs-colab-7f3a9c2e}"
 BUILD_TOOLS_VERSION="${IBS_BUILD_TOOLS:-36.1.0}"
 ANDROID_PLATFORM="android-36"
@@ -190,6 +190,34 @@ run_tests() {
   grep -q "IBS_TEST_ALL_PASSED" /content/ibs-test.log || fail "Automated test suite failed"
 }
 
+prepare_brand_icons() {
+  section "Generating Android launcher icons from official logo"
+  [ -f "$REPO_DIR/assets/logo.jpg" ] || { echo "assets/logo.jpg not found — keeping default icon"; return 0; }
+  python3 -c "import PIL" 2>/dev/null || pip install -q pillow
+  python3 - "$REPO_DIR" <<'PY'
+from pathlib import Path
+from PIL import Image
+import sys
+root = Path(sys.argv[1])
+src = Image.open(root / "assets" / "logo.jpg").convert("RGBA")
+w, h = src.size
+side = max(w, h)
+def make_square(size, pad=0.0):
+    bg = Image.new("RGBA", (size, size), (6, 9, 16, 255))
+    inner = int(size * (1.0 - pad * 2.0))
+    scale = min(inner / w, inner / h)
+    nw, nh = max(1, int(w * scale)), max(1, int(h * scale))
+    rs = src.resize((nw, nh), Image.LANCZOS)
+    bg.paste(rs, ((size - nw) // 2, (size - nh) // 2), rs)
+    return bg
+make_square(512, 0.02).save(root / "assets" / "icon.png")
+make_square(192, 0.02).save(root / "assets" / "icon_192.png")
+make_square(432, 0.14).save(root / "assets" / "icon_432_fg.png")
+Image.new("RGBA", (432, 432), (8, 12, 22, 255)).save(root / "assets" / "icon_432_bg.png")
+print("Generated icon.png, icon_192.png, icon_432_fg.png, icon_432_bg.png")
+PY
+}
+
 run_web_export_and_qa() {
   section "Web export + Automated Browser QA (Playwright Chromium)"
   mkdir -p "$REPO_DIR/build/web"
@@ -222,6 +250,9 @@ repl = {
     'keystore/release=': 'keystore/release="/content/ibs-release.keystore"',
     'keystore/release_user=': 'keystore/release_user="ibsrelease"',
     'keystore/release_password=': 'keystore/release_password="ibs-colab-2026"',
+    'launcher_icons/main_192x192=': 'launcher_icons/main_192x192="res://assets/icon_192.png"',
+    'launcher_icons/adaptive_foreground_432x432=': 'launcher_icons/adaptive_foreground_432x432="res://assets/icon_432_fg.png"',
+    'launcher_icons/adaptive_background_432x432=': 'launcher_icons/adaptive_background_432x432="res://assets/icon_432_bg.png"',
 }
 for k, v in repl.items():
     txt = re.sub(rf'^{re.escape(k)}.*$', v, txt, flags=re.M)
@@ -298,12 +329,29 @@ PY
     local asset_url
     asset_url="$(python3 -c "import json;print(json.load(open('/content/ibs-release-asset.json'))['browser_download_url'])" 2>/dev/null || echo "")"
     echo "IBS_ARTIFACT_URL=$asset_url"
-    notify "IBS v2 ARTIFACT READY" "URL=$asset_url"$'\n'"SHA256=$sha"$'\n'"SIZE=$size"
+    notify "IBS v3.1 ARTIFACT READY" "URL=$asset_url"$'\n'"SHA256=$sha"$'\n'"SIZE=$size"
   else
     echo "Upload HTTP $http_code"
     cat /content/ibs-release-asset.json 2>/dev/null || true
-    notify "IBS v2 ARTIFACT READY" "upload-failed http=$http_code sha=$sha size=$size"
+    notify "IBS v3.1 ARTIFACT READY" "upload-failed http=$http_code sha=$sha size=$size"
   fi
+  # Also upload Web bundle, Playwright QA JSON, and browser screenshots to the same release
+  for pair in \
+    "$REPO_DIR/build/${WEB_ZIP_NAME}:${WEB_ZIP_NAME}:application/zip" \
+    "$REPO_DIR/build/web_qa_report.json:web_qa_report.json:application/json" \
+    "$REPO_DIR/build/qa/qa_01_loading.png:qa_01_loading.png:image/png" \
+    "$REPO_DIR/build/qa/qa_02_menu.png:qa_02_menu.png:image/png" \
+    "$REPO_DIR/build/qa/qa_03_interactive.png:qa_03_interactive.png:image/png"; do
+    IFS=: read -r apath aname act <<< "$pair"
+    if [ -f "$apath" ]; then
+      code="$(curl -sS --max-time 300 -w '%{http_code}' -o /dev/null \
+        -H "Authorization: Bearer $token" \
+        -H "Content-Type: $act" \
+        --data-binary "@$apath" \
+        "https://uploads.github.com/repos/shadow12145s/indian-bus-simulator-online/releases/${rel_id}/assets?name=${aname}" || true)"
+      echo "UPLOAD $aname HTTP=$code"
+    fi
+  done
 }
 
 main() {
@@ -323,19 +371,21 @@ main() {
   setup_android
   write_editor_settings
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "export" ]; then
-    notify "IBS v2" "Phase: baking HD assets on T4 GPU"
+    prepare_brand_icons
+    notify "IBS v3.1" "Phase: baking HD assets on T4 GPU"
     bake_assets
   fi
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "test" ]; then
-    notify "IBS v2" "Phase: Godot import + precheck + tests"
+    prepare_brand_icons
+    notify "IBS v3.1" "Phase: Godot import + precheck + tests"
     run_import
     run_precheck
     run_tests
   fi
   if [ "$ACTION" = "full" ] || [ "$ACTION" = "export" ]; then
-    notify "IBS v3" "Phase: exporting Web build + browser QA"
+    notify "IBS v3.1" "Phase: exporting Web build + browser QA"
     run_web_export_and_qa
-    notify "IBS v3" "Phase: exporting signed Android APK"
+    notify "IBS v3.1" "Phase: exporting signed Android APK"
     run_import
     run_export
     publish_artifact

@@ -37,6 +37,7 @@ var door_pivot: Node3D
 var door_panels: Array[MeshInstance3D] = []
 var wiper_pivots: Array[Node3D] = []
 var headlight_spots: Array[SpotLight3D] = []
+var steering_wheel_pivot: Node3D
 var route_label: Label3D
 var company_labels: Array[Label3D] = []
 var plate_labels: Array[Label3D] = []
@@ -397,25 +398,38 @@ func _build_interior() -> void:
 	var dash_col: Color = UIFactory.to_color(str(GameData.DASHBOARDS.get(str(custom.get("dashboard", "classic")), GameData.DASHBOARDS["classic"])["color"]))
 	if mat_dash != null:
 		mat_dash.albedo_color = dash_col
-	# Instrument binnacle + cluster screen
-	_box(interior_group, Vector3(0.52, 0.2, 0.16), Vector3(0.64, 2.17, dash_z + 0.25), mat_dark)
-	_box(interior_group, Vector3(0.3, 0.11, 0.02), Vector3(0.64, 2.18, dash_z + 0.34), _std(Color("#0A2A3A"), 0.3, 0.0, Color("#39D5E8"), 0.8))
-	# Steering wheel and column
+	# Instrument binnacle + dual dial cluster + center infotainment/GPS screen
+	_box(interior_group, Vector3(0.56, 0.22, 0.16), Vector3(0.64, 2.17, dash_z + 0.25), mat_dark)
+	_box(interior_group, Vector3(0.36, 0.12, 0.02), Vector3(0.64, 2.18, dash_z + 0.34), _std(Color("#081B2C"), 0.25, 0.0, Color("#38BDF8"), 0.9))
+	for dx in [0.51, 0.77]:
+		_cyl(interior_group, 0.05, 0.022, Vector3(dx, 2.18, dash_z + 0.35), _std(Color("#0B2A3F"), 0.2, 0.1, Color("#7DD3FC"), 1.15), Vector3(90, 0, 0), "DialRing")
+	# Center GPS / Route Infotainment screen
+	_box(interior_group, Vector3(0.32, 0.2, 0.04), Vector3(0.12, 2.12, dash_z + 0.29), mat_dark)
+	_box(interior_group, Vector3(0.28, 0.16, 0.015), Vector3(0.12, 2.12, dash_z + 0.315), _std(Color("#0A1F2E"), 0.2, 0.0, Color("#F59E0B"), 0.75))
+	# Row of illuminated dashboard switch buttons
+	for bi in range(5):
+		_box(interior_group, Vector3(0.032, 0.024, 0.018), Vector3(-0.02 + float(bi) * 0.055, 1.98, dash_z + 0.3), _std(Color("#22262E"), 0.4, 0.2, Color("#FBBF24") if bi == 2 else Color("#34D399"), 0.7))
+	# Side-mounted driver route phone display (left pillar, Reference Image 2)
+	_box(interior_group, Vector3(0.11, 0.18, 0.02), Vector3(1.06, 2.52, dash_z + 0.18), mat_dark, Vector3(-12, -26, 0))
+	_box(interior_group, Vector3(0.092, 0.155, 0.008), Vector3(1.052, 2.52, dash_z + 0.192), _std(Color("#0F172A"), 0.15, 0.0, Color("#38BDF8"), 0.85), Vector3(-12, -26, 0))
+	# Animated steering wheel and column
 	var sw_node := Node3D.new()
+	sw_node.name = "SteeringWheelPivot"
 	sw_node.position = Vector3(0.64, 2.2, dash_z + 0.62)
 	sw_node.rotation_degrees = Vector3(68, 0, 0)
 	interior_group.add_child(sw_node)
+	steering_wheel_pivot = sw_node
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.21
 	torus.outer_radius = 0.255
-	torus.rings = 20
-	torus.ring_segments = 8
+	torus.rings = 24
+	torus.ring_segments = 10
 	var sw := MeshInstance3D.new()
 	sw.mesh = torus
 	sw.material_override = mat_dark
 	sw_node.add_child(sw)
 	for ang in [0.0, 60.0, 120.0]:
-		var spoke := _box(sw_node, Vector3(0.45, 0.04, 0.035), Vector3.ZERO, mat_interior, Vector3(0, 0, ang))
+		var spoke := _box(sw_node, Vector3(0.45, 0.04, 0.035), Vector3.ZERO, mat_chrome if ang == 0.0 else mat_interior, Vector3(0, 0, ang))
 		spoke.name = "Spoke"
 	_box(sw_node, Vector3(0.11, 0.06, 0.07), Vector3.ZERO, mat_accent)
 	_box(interior_group, Vector3(0.07, 0.07, 0.34), Vector3(0.64, 2.11, dash_z + 0.42), mat_dark, Vector3(28, 0, 0))
@@ -584,6 +598,11 @@ func set_indicator_blink(left_on: bool, right_on: bool) -> void:
 func set_reverse_light(on: bool) -> void:
 	if mat_reverse != null:
 		mat_reverse.emission_energy_multiplier = 2.4 if on else 0.05
+
+func set_steering_angle(rad: float) -> void:
+	if steering_wheel_pivot != null:
+		# Rotate around local Z axis (wheel plane) scaled to natural multi-turn steering feel
+		steering_wheel_pivot.rotation = Vector3(deg_to_rad(68.0), 0.0, -rad * 3.2)
 
 func animate_wipers(amount: float, delta: float) -> void:
 	## amount: wiper speed setting 0..1. Sinusoidal sweep of both wiper arms.

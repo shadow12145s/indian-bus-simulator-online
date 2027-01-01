@@ -134,6 +134,10 @@ func _test_data() -> void:
 	for sname in ["engine_start", "engine_stop", "wiper_swish", "stop_announce", "turbo_whine"]:
 		_check(AudioManager.get_stream(sname) != null, "audio stream built: " + sname)
 	_check(InputMap.has_action("ignition"), "ignition input action registered")
+	_check(FileAccess.file_exists("res://assets/logo.jpg"), "official brand logo asset exists")
+	var bm_chk := BusModel.new()
+	_check(bm_chk.has_method("set_steering_angle"), "BusModel supports animated steering wheel")
+	bm_chk.free()
 
 # ===========================================================================
 # 2. Save / economy

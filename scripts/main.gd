@@ -105,44 +105,43 @@ func _build_stage() -> void:
 	ring.position = Vector3(0, 0.23, 0)
 	_stage.add_child(ring)
 
-	# Lights
+	# Sunset-inspired hero lighting (Reference Image 1)
 	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-42, 38, 0)
-	key.light_color = Color("#FFF1DC")
-	key.light_energy = 1.35
+	key.rotation_degrees = Vector3(-24, 48, 0)
+	key.light_color = Color("#FFC682")
+	key.light_energy = 1.65
 	key.shadow_enabled = bool(Settings.get_value("shadows"))
-	key.directional_shadow_max_distance = 40.0
+	key.directional_shadow_max_distance = 42.0
 	_stage.add_child(key)
 	var rim := OmniLight3D.new()
-	rim.position = Vector3(5.5, 4.2, -5.5)
-	rim.light_color = Color("#5FB7FF")
-	rim.light_energy = 5.0
-	rim.omni_range = 22.0
+	rim.position = Vector3(6.5, 4.4, -6.0)
+	rim.light_color = Color("#FF8A3D")
+	rim.light_energy = 6.2
+	rim.omni_range = 24.0
 	_stage.add_child(rim)
 	var warm := OmniLight3D.new()
-	warm.position = Vector3(-6.0, 2.8, 5.0)
-	warm.light_color = Color("#FFB25C")
-	warm.light_energy = 3.0
-	warm.omni_range = 18.0
+	warm.position = Vector3(-6.2, 3.0, 5.2)
+	warm.light_color = Color("#FFD08A")
+	warm.light_energy = 3.6
+	warm.omni_range = 20.0
 	_stage.add_child(warm)
 	var fill := OmniLight3D.new()
-	fill.position = Vector3(2.0, 5.5, 6.5)
-	fill.light_color = Color("#BFD4FF")
-	fill.light_energy = 2.2
-	fill.omni_range = 20.0
+	fill.position = Vector3(2.0, 5.8, 7.2)
+	fill.light_color = Color("#A8C8FF")
+	fill.light_energy = 2.4
+	fill.omni_range = 22.0
 	_stage.add_child(fill)
 
-	# Camera: negative h_offset pushes the bus to the right of the screen,
-	# leaving room for the menu column on the left.
+	# Centered hero framing (top bar + bottom action bar leave the center wide open)
 	_stage_cam = Camera3D.new()
 	_stage_cam.name = "StageCamera"
-	_stage_cam.fov = 46.0
+	_stage_cam.fov = 44.0
 	_stage_cam.near = 0.1
 	_stage_cam.far = 120.0
 	_stage.add_child(_stage_cam)
-	_stage_cam.position = Vector3(0.0, 2.85, 13.8)
-	_stage_cam.h_offset = -2.65
-	_stage_cam.look_at_from_position(_stage_cam.position, Vector3(0.0, 1.65, 0.0), Vector3.UP)
+	_stage_cam.position = Vector3(0.0, 2.6, 15.2)
+	_stage_cam.h_offset = -0.35
+	_stage_cam.look_at_from_position(_stage_cam.position, Vector3(0.0, 1.55, 0.0), Vector3.UP)
 	_stage_cam.current = true
 	Settings.quality_changed.connect(func() -> void:
 		if _stage_cam != null:

@@ -111,9 +111,9 @@ def main() -> int:
             except Exception:
                 pass
 
-            # Click "START DRIVING" button on home screen and capture Play/Route screen
+            # Click ">> PLAY" button on bottom-right action bar to open Driving Shifts
             try:
-                page.mouse.click(265, 385)
+                page.mouse.click(1136, 672)
                 time.sleep(2.5)
             except Exception:
                 pass

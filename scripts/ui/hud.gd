@@ -270,7 +270,7 @@ func _build_pause() -> void:
 	v.add_child(UIFactory.divider())
 	_pause_buttons = UIFactory.vbox(10)
 	v.add_child(_pause_buttons)
-	var resume := UIFactory.button("▶  RESUME DRIVE", "PrimaryButton", 54)
+	var resume := UIFactory.button(">  RESUME DRIVE", "PrimaryButton", 54)
 	resume.pressed.connect(_close_pause)
 	_pause_buttons.add_child(resume)
 	_retry_btn = UIFactory.button("↻  RESTART SHIFT", "", 48)
@@ -696,7 +696,7 @@ func show_results(summary: Dictionary) -> void:
 		hide_results()
 		restart_requested.emit())
 	btn_row.add_child(again)
-	var cont := UIFactory.button("COLLECT & CONTINUE  →", "PrimaryButton", 52)
+	var cont := UIFactory.button("COLLECT & CONTINUE  >", "PrimaryButton", 52)
 	cont.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cont.pressed.connect(func() -> void:
 		hide_results()

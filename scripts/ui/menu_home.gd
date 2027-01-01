@@ -1,5 +1,7 @@
 extends Control
-## Home screen: hero title, main actions and live career summary.
+## Home screen v3.1: displays the official Indian Bus Simulator logo,
+## sunset-lit hero 3D bus showroom, top currency/career strip, and sleek bottom action bar
+## inspired by the supplied reference layout.
 
 signal navigate(screen: String)
 signal launch_game(config: Dictionary)
@@ -12,138 +14,130 @@ func _ready() -> void:
 	_build()
 
 func _build() -> void:
-	add_child(MenuKit.scrim(true))
-	var m := UIFactory.margin(_build_body(), 40, 18, 36, 16)
+	# Subtle bottom + left vignette so the 3D hero bus dominates the center viewport.
+	var top_fade := ColorRect.new()
+	top_fade.color = Color(0.02, 0.03, 0.07, 0.45)
+	top_fade.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_fade.custom_minimum_size = Vector2(0, 88)
+	top_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_fade)
+
+	var bot_fade := ColorRect.new()
+	bot_fade.color = Color(0.02, 0.03, 0.07, 0.62)
+	bot_fade.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bot_fade.offset_top = -126
+	bot_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bot_fade)
+
+	var m := UIFactory.margin(_build_body(), 28, 16, 28, 18)
 	UIFactory.full_rect(m)
 	add_child(m)
 	_confirm_exit = _build_exit_confirm()
 	add_child(_confirm_exit)
 
 func _build_body() -> Control:
-	var h := UIFactory.hbox(24)
-	UIFactory.full_rect(h)
-	var left := UIFactory.vbox(0)
-	left.custom_minimum_size.x = 500
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 0.95
-	h.add_child(left)
+	var root := UIFactory.vbox(0)
+	UIFactory.full_rect(root)
 
-	# --- Brand strip -------------------------------------------------------
-	var brand := UIFactory.hbox(10)
-	brand.add_child(UIFactory.chip("INDIA'S OPEN-WORLD BUS SIMULATOR", UIFactory.C_AMBER, true))
-	brand.add_child(UIFactory.chip("v" + GameData.GAME_VERSION, UIFactory.C_MUTED, false))
-	brand.add_child(UIFactory.spacer(true, false))
-	left.add_child(brand)
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 10)))
+	# --- Top bar: Official Logo + Currency / Career Pills -------------------
+	var top := UIFactory.hbox(12)
+	root.add_child(top)
 
-	# --- Hero title --------------------------------------------------------
-	var hero := UIFactory.label("INDIAN BUS", "HeroLabel", 52)
-	hero.add_theme_color_override("font_color", UIFactory.C_TEXT)
-	left.add_child(hero)
-	var hero_row := UIFactory.hbox(12)
-	var hero2 := UIFactory.label("SIMULATOR", "HeroLabel", 52, UIFactory.C_AMBER)
-	hero_row.add_child(hero2)
-	var online_tag := UIFactory.panel("WarnPanel")
-	var ot := UIFactory.label("ONLINE", "SubheadingLabel", 15, Color("#FFE2B8"))
-	online_tag.add_child(ot)
-	online_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hero_row.add_child(online_tag)
-	left.add_child(hero_row)
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 4)))
-	left.add_child(UIFactory.label("भारत की सड़कों पर · अपनी बस, अपना साम्राज्य", "HindiLabel", 15, UIFactory.C_GOLD))
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 6)))
-	var tag := UIFactory.wrapped("Drive 8 original Indian buses across city roads, highways, villages and forest ghats. Pick up real passengers, run your transport company, and convoy online with up to 20 drivers.", "MutedLabel", 460)
-	tag.add_theme_font_size_override("font_size", 13)
-	left.add_child(tag)
+	var logo_rect := TextureRect.new()
+	logo_rect.name = "GameLogo"
+	logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo_rect.custom_minimum_size = Vector2(180, 96)
+	var logo_tex := _load_logo()
+	if logo_tex != null:
+		logo_rect.texture = logo_tex
+	top.add_child(logo_rect)
 
-	# --- Selected bus line -------------------------------------------------
-	var bus_row := UIFactory.hbox(8)
+	var brand_v := UIFactory.vbox(2)
+	brand_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var ver_row := UIFactory.hbox(8)
+	ver_row.add_child(UIFactory.chip("OPEN-WORLD BUS SIM", UIFactory.C_AMBER, true))
+	ver_row.add_child(UIFactory.chip("v" + GameData.GAME_VERSION, UIFactory.C_MUTED, false))
+	brand_v.add_child(ver_row)
 	var spec := SaveManager.selected_bus_spec()
-	bus_row.add_child(UIFactory.label("YOUR BUS", "SmallLabel", 11, UIFactory.C_DIM))
-	bus_row.add_child(UIFactory.label(str(spec["name"]), "SubheadingLabel", 15, UIFactory.C_TEXT))
-	bus_row.add_child(UIFactory.label("· %d seats · %d km/h" % [int(spec["seats"]), int(spec["top_speed_kph"])], "SmallLabel", 12, UIFactory.C_MUTED))
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 8)))
-	left.add_child(bus_row)
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 8)))
+	brand_v.add_child(UIFactory.label("YOUR BUS: %s  (%d seats · %d km/h)" % [str(spec["name"]), int(spec["seats"]), int(spec["top_speed_kph"])], "SmallLabel", 12, Color("#F3F6FC")))
+	brand_v.add_child(UIFactory.label("भारत की सड़कों पर · अपनी बस, अपना साम्राज्य", "HindiLabel", 13, UIFactory.C_GOLD))
+	top.add_child(brand_v)
 
-	# --- Actions -----------------------------------------------------------
-	var btn_w := 452.0
-	var start_btn := UIFactory.button("START DRIVING", "PrimaryButton", 50, btn_w)
-	start_btn.tooltip_text = "Career shifts: pick a route, weather and time."
-	start_btn.pressed.connect(func() -> void: navigate.emit("play"))
-	left.add_child(_fixed(start_btn, btn_w))
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 8)))
+	top.add_child(UIFactory.spacer(true, false))
 
-	var online_row := UIFactory.hbox(10)
-	var online_btn := UIFactory.button("ONLINE MULTIPLAYER", "TealButton", 44, btn_w - 150.0)
-	online_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	online_btn.pressed.connect(func() -> void: navigate.emit("online"))
-	online_row.add_child(online_btn)
-	var online_chip := UIFactory.chip("UP TO 20 DRIVERS", UIFactory.C_TEAL, false)
-	online_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	online_row.add_child(online_chip)
-	left.add_child(_fixed(online_row, btn_w))
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 8)))
-
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
-	var actions := [
-		["GARAGE", "garage", "Upgrade, paint and customise your buses, and hire AI drivers."],
-		["BUS SHOWROOM", "buses", "Compare and buy all 8 buses, from the Sarathi to the Samrat coach."],
-		["SETTINGS", "settings", "Audio, graphics quality, touch controls and camera defaults."],
-		["PROFILE", "profile", "Your driver identity, career stats and progress."],
-	]
-	for a in actions:
-		var b := UIFactory.button(str(a[0]), "GhostButton", 42, 0)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.tooltip_text = str(a[2])
-		var target: String = str(a[1])
-		b.pressed.connect(func() -> void: navigate.emit(target))
-		grid.add_child(b)
-	left.add_child(_fixed(grid, btn_w))
-
-	var exit_row := UIFactory.hbox(10)
-	var exit_btn := UIFactory.button("EXIT GAME", "DangerButton", 38, 126)
-	exit_btn.pressed.connect(_ask_exit)
-	exit_row.add_child(exit_btn)
-	var credit := UIFactory.label("Original world, HD baked assets & audio · Godot 4.8", "SmallLabel", 11, UIFactory.C_DIM)
-	credit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	exit_row.add_child(credit)
-	left.add_child(UIFactory.spacer(false, false, Vector2(0, 8)))
-	left.add_child(exit_row)
-
-	left.add_child(UIFactory.spacer(true, true))
-
-	# --- Bottom stats ------------------------------------------------------
-	var tiles := UIFactory.hbox(10)
 	var pending := SaveManager.pending_income()
 	var trips := int(SaveManager.profile.get("stats", {}).get("trips", 0))
-	tiles.add_child(_tile("BANK BALANCE", GameData.format_money(SaveManager.get_money()), UIFactory.C_GOLD, 148))
-	tiles.add_child(_tile("DRIVER LEVEL", "Lv %d" % SaveManager.get_level(), UIFactory.C_TEAL, 128))
-	tiles.add_child(_tile("BUSES OWNED", "%d / 8" % (SaveManager.profile.get("owned_buses", {}) as Dictionary).size(), UIFactory.C_BLUE, 128))
+	top.add_child(_stat_pill("BALANCE", GameData.format_money(SaveManager.get_money()), UIFactory.C_GOLD))
+	top.add_child(_stat_pill("LEVEL", "Lv %d" % SaveManager.get_level(), UIFactory.C_TEAL))
+	top.add_child(_stat_pill("FLEET", "%d / 8" % (SaveManager.profile.get("owned_buses", {}) as Dictionary).size(), UIFactory.C_BLUE))
 	if pending >= 1.0:
-		tiles.add_child(_tile("DRIVER INCOME", GameData.format_money(int(pending)), UIFactory.C_GREEN, 148))
+		top.add_child(_stat_pill("INCOME", GameData.format_money(int(pending)), UIFactory.C_GREEN))
 	else:
-		tiles.add_child(_tile("SHIFTS DONE", str(trips), UIFactory.C_TEXT, 128))
-	left.add_child(tiles)
+		top.add_child(_stat_pill("SHIFTS", str(trips), UIFactory.C_TEXT))
 
-	# Right side stays clear so the 3D showroom bus is visible behind the UI.
-	h.add_child(UIFactory.spacer(true, false))
-	return h
+	# Open middle showcase so the sunset-lit 3D bus shines unobstructed
+	root.add_child(UIFactory.spacer(true, true))
 
-func _fixed(c: Control, width: float) -> Control:
-	c.custom_minimum_size.x = width
-	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	return c
+	# --- Bottom Reference Action Bar ---------------------------------------
+	var bar := UIFactory.hbox(10)
+	root.add_child(bar)
 
-func _tile(title: String, value: String, color: Color, width: float) -> PanelContainer:
+	var settings_btn := UIFactory.button("SETTINGS", "GhostButton", 54, 134)
+	settings_btn.add_theme_stylebox_override("normal", UIFactory.stylebox(Color(0.09, 0.34, 0.72, 0.92), 10, Color(0.45, 0.72, 1.0, 0.85), 2, 12, 8, 4, Color(0, 0, 0, 0.35)))
+	settings_btn.pressed.connect(func() -> void: navigate.emit("settings"))
+	bar.add_child(settings_btn)
+
+	var garage_btn := UIFactory.button("GARAGE", "GhostButton", 54, 130)
+	garage_btn.add_theme_stylebox_override("normal", UIFactory.stylebox(Color(0.11, 0.38, 0.78, 0.92), 10, Color(0.48, 0.75, 1.0, 0.85), 2, 12, 8, 4, Color(0, 0, 0, 0.35)))
+	garage_btn.pressed.connect(func() -> void: navigate.emit("garage"))
+	bar.add_child(garage_btn)
+
+	var show_btn := UIFactory.button("SHOWROOM", "GhostButton", 54, 146)
+	show_btn.add_theme_stylebox_override("normal", UIFactory.stylebox(Color(0.38, 0.17, 0.68, 0.92), 10, Color(0.75, 0.56, 1.0, 0.85), 2, 12, 8, 4, Color(0, 0, 0, 0.35)))
+	show_btn.pressed.connect(func() -> void: navigate.emit("buses"))
+	bar.add_child(show_btn)
+
+	var online_btn := UIFactory.button("ONLINE (20)", "TealButton", 54, 152)
+	online_btn.pressed.connect(func() -> void: navigate.emit("online"))
+	bar.add_child(online_btn)
+
+	var profile_btn := UIFactory.button("PROFILE", "GhostButton", 54, 120)
+	profile_btn.pressed.connect(func() -> void: navigate.emit("profile"))
+	bar.add_child(profile_btn)
+
+	var exit_btn := UIFactory.button("EXIT", "DangerButton", 54, 86)
+	exit_btn.pressed.connect(_ask_exit)
+	bar.add_child(exit_btn)
+
+	bar.add_child(UIFactory.spacer(true, false))
+
+	var play_btn := UIFactory.button(">>  PLAY", "PrimaryButton", 62, 232)
+	play_btn.add_theme_font_size_override("font_size", 24)
+	play_btn.add_theme_stylebox_override("normal", UIFactory.stylebox(Color(0.98, 0.68, 0.08, 0.98), 12, Color(1.0, 0.92, 0.58, 1.0), 3, 18, 10, 8, Color(0.98, 0.58, 0.0, 0.45)))
+	play_btn.pressed.connect(func() -> void: navigate.emit("play"))
+	bar.add_child(play_btn)
+
+	return root
+
+func _load_logo() -> Texture2D:
+	if ResourceLoader.exists("res://assets/logo.jpg"):
+		var res := ResourceLoader.load("res://assets/logo.jpg")
+		if res is Texture2D:
+			return res
+	if FileAccess.file_exists("res://assets/logo.jpg"):
+		var img := Image.load_from_file("res://assets/logo.jpg")
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
+func _stat_pill(title: String, value: String, color: Color) -> PanelContainer:
 	var p := UIFactory.panel("SoftPanel")
-	p.custom_minimum_size.x = width
-	var v := UIFactory.vbox(1)
-	v.add_child(UIFactory.label(title, "SmallLabel", 11, UIFactory.C_DIM))
-	v.add_child(UIFactory.label(value, "SubheadingLabel", 19, color))
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.custom_minimum_size.x = 104
+	var v := UIFactory.vbox(0)
+	v.add_child(UIFactory.label(title, "SmallLabel", 10, UIFactory.C_DIM))
+	v.add_child(UIFactory.label(value, "SubheadingLabel", 15, color))
 	p.add_child(v)
 	return p
 

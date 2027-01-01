@@ -3,7 +3,7 @@ extends Node
 ## and input map registration. Pure data + helper functions, no scene dependencies.
 
 const GAME_TITLE := "INDIAN BUS SIMULATOR ONLINE"
-const GAME_VERSION := "3.0.0"
+const GAME_VERSION := "3.1.0"
 const BUS_ORDER: Array[String] = ["ordinary", "mini", "deluxe", "school", "ac_seater", "sleeper", "electric", "volvo"]
 const PART_ORDER: Array[String] = ["engine", "brakes", "suspension"]
 const MAX_UPGRADE_LEVEL := 3
@@ -137,21 +137,21 @@ const BUSES := {
 const ROUTES := {
 	"city_express": {
 		"id": "city_express", "name": "City Express", "hindi": "सिटी एक्सप्रेस",
-		"desc": "City Bus Stand → Railway Station → Village Chaupal → Forest Range. A perfect first shift.",
+		"desc": "City Bus Stand > Railway Station > Village Chaupal > Forest Range. A perfect first shift.",
 		"stops": ["city_stand", "railway", "village", "forest"],
 		"reward": 22000, "base_fare": 120, "required_level": 1, "time_limit": 0,
 		"recommended_bus": "ordinary", "difficulty": "Easy",
 	},
 	"school_trip": {
 		"id": "school_trip", "name": "School Morning Trip", "hindi": "स्कूल की सुबह",
-		"desc": "City Bus Stand → Railway Station → Village Chaupal. Gentle driving keeps satisfaction high.",
+		"desc": "City Bus Stand > Railway Station > Village Chaupal. Gentle driving keeps satisfaction high.",
 		"stops": ["city_stand", "railway", "village"],
 		"reward": 18000, "base_fare": 70, "required_level": 1, "time_limit": 0,
 		"recommended_bus": "school", "difficulty": "Easy",
 	},
 	"village_link": {
 		"id": "village_link", "name": "Village Link", "hindi": "ग्राम लिंक",
-		"desc": "Railway Station → Highway Dhaba → Village → Forest → City Bus Stand.",
+		"desc": "Railway Station > Highway Dhaba > Village > Forest > City Bus Stand.",
 		"stops": ["railway", "dhaba", "village", "forest", "city_stand"],
 		"reward": 26000, "base_fare": 95, "required_level": 1, "time_limit": 0,
 		"recommended_bus": "mini", "difficulty": "Medium",
@@ -172,14 +172,14 @@ const ROUTES := {
 	},
 	"river_ghat_shuttle": {
 		"id": "river_ghat_shuttle", "name": "River Ghat Shuttle", "hindi": "नदी घाट शटल",
-		"desc": "Village Chaupal → River Ghat → Highway Dhaba → Transport Plaza. Breezy lakeside cruise.",
+		"desc": "Village Chaupal > River Ghat > Highway Dhaba > Transport Plaza. Breezy lakeside cruise.",
 		"stops": ["village", "ghat", "dhaba", "plaza"],
 		"reward": 29000, "base_fare": 135, "required_level": 2, "time_limit": 0,
 		"recommended_bus": "ac_seater", "difficulty": "Medium",
 	},
 	"hilltop_express": {
 		"id": "hilltop_express", "name": "Hilltop Express", "hindi": "हिलटॉप एक्सप्रेस",
-		"desc": "City Bus Stand → Hilltop Bypass → Railway Station → Transport Plaza.",
+		"desc": "City Bus Stand > Hilltop Bypass > Railway Station > Transport Plaza.",
 		"stops": ["city_stand", "hilltop", "railway", "plaza"],
 		"reward": 38000, "base_fare": 165, "required_level": 3, "time_limit": 0,
 		"recommended_bus": "electric", "difficulty": "Medium",

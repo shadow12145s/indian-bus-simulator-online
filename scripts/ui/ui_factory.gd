@@ -436,7 +436,7 @@ static func alpha(c: Color, a: float) -> Color:
 
 static func screen_header(title: String, hindi: String, subtitle: String, back_cb: Callable) -> HBoxContainer:
 	var h := hbox(14)
-	var back := button("←  BACK", "GhostButton", 44, 104)
+	var back := button("<  BACK", "GhostButton", 44, 104)
 	back.pressed.connect(back_cb)
 	h.add_child(back)
 	var vb := vbox(0)
